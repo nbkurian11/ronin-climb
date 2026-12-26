@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
 import { TUNING } from '../config/tuning';
 import { Controls } from '../input/controls';
+import { PALETTE } from '../config/palette';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
-import { Player } from '../objects/Player';
+import { Player, PLAYER_EVENT } from '../objects/Player';
 import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
 import { settings } from '../util/settings';
@@ -22,6 +24,8 @@ export class GameScene extends Phaser.Scene {
   private won = false;
   private elapsedMs = 0;
   private deaths = 0;
+  private hitStopMs = 0; // > 0 while the action is frozen after a kill
+  private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private hud!: Hud;
   private background!: Background;
   private restartKey!: Phaser.Input.Keyboard.Key;
@@ -38,6 +42,7 @@ export class GameScene extends Phaser.Scene {
     this.won = false;
     this.elapsedMs = 0;
     this.deaths = 0;
+    this.hitStopMs = 0;
 
     const rows = LEVEL_1;
     const worldW = rows[0].length * TILE;
@@ -118,6 +123,20 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
     this.player.setDepth(4);
 
+    // --- Feedback: the player says what happened, the scene adds sound and dust ---
+    this.dust = this.add.particles(0, 0, 'spark', {
+      speedX: { min: -70, max: 70 },
+      speedY: { min: -50, max: -5 },
+      lifespan: 260,
+      scale: { start: 1, end: 0 },
+      tint: PALETTE.stoneLight,
+      emitting: false,
+    });
+    const puff = (count: number) => this.dust.emitParticleAt(this.player.x, this.player.body.bottom, count);
+    this.player.on(PLAYER_EVENT.jump, () => (sfx.jump(), puff(4)));
+    this.player.on(PLAYER_EVENT.land, () => (sfx.land(), puff(8)));
+    this.player.on(PLAYER_EVENT.slash, () => sfx.slash());
+
     // --- Collisions and triggers ---
     this.physics.add.collider(this.player, layer);
     this.physics.add.overlap(this.player, spikes, () => this.killPlayer());
@@ -125,7 +144,10 @@ export class GameScene extends Phaser.Scene {
       const lantern = l as Phaser.Physics.Arcade.Sprite;
       if (lantern.getData('lit')) return;
       lantern.setData('lit', true).setTexture('lantern_on');
-      this.respawnPoint = { x: lantern.x, y: lantern.y - 6 };
+      // Only ever move the respawn point UP: lighting a lantern you skipped earlier
+      // must not cost you a higher checkpoint.
+      if (lantern.y - 6 < this.respawnPoint.y) this.respawnPoint = { x: lantern.x, y: lantern.y - 6 };
+      sfx.checkpoint();
       this.hud.flash('Checkpoint');
     });
     if (finish) this.physics.add.overlap(this.player, finish, () => this.reachFinish());
@@ -134,7 +156,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, worldW, worldH);
     const cam = this.cameras.main;
     cam.setBounds(0, 0, worldW, worldH);
-    cam.startFollow(this.player, true, TUNING.cameraLerp, TUNING.cameraLerp);
+    cam.startFollow(this.player, true, TUNING.cameraLerp, TUNING.cameraLerp, 0, TUNING.cameraLookUp);
 
     this.hud = new Hud(this, this.respawnPoint.y, goalY);
 
@@ -156,11 +178,21 @@ export class GameScene extends Phaser.Scene {
       this.scene.pause(); // ...and freeze this scene (physics, timers, update)
       return;
     }
-    if (this.won) return;
+    if (this.won) {
+      this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
+      return;
+    }
 
     // The timer keeps running while you're dead: deaths cost time.
     this.elapsedMs += delta;
     this.hud.update(this.elapsedMs, this.player.y);
+
+    // Hit stop: freeze the action for a moment after a kill, so the cut has weight.
+    if (this.hitStopMs > 0) {
+      this.hitStopMs -= delta;
+      if (this.hitStopMs > 0) return;
+      this.physics.resume();
+    }
 
     this.player.update(this.controls, delta);
     this.enemies.forEach((e) => e.update());
@@ -172,7 +204,10 @@ export class GameScene extends Phaser.Scene {
       for (const oni of this.enemies) {
         if (oni.alive && Phaser.Geom.Intersects.RectangleToRectangle(hb, oni.getBounds())) {
           oni.slay();
+          sfx.kill();
           this.shake(70, 0.004);
+          this.hitStopMs = TUNING.hitStopMs;
+          this.physics.pause();
         }
       }
       this.enemies = this.enemies.filter((e) => e.alive);
@@ -183,6 +218,7 @@ export class GameScene extends Phaser.Scene {
   private killPlayer(): void {
     if (this.player.dead || this.won) return;
     this.player.die();
+    sfx.die();
     this.deaths++;
     this.hud.setDeaths(this.deaths);
     this.shake(140, 0.008);
@@ -194,8 +230,8 @@ export class GameScene extends Phaser.Scene {
   private reachFinish(): void {
     if (this.won || this.player.dead) return;
     this.won = true;
-    this.player.body.stop();
-    this.player.body.setAllowGravity(false);
+    this.player.rest();
+    sfx.win();
 
     const best = loadBest();
     const isNewBest = best === null || this.elapsedMs < best;
