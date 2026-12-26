@@ -53,6 +53,12 @@ Each stage of the project adds a section.
 - **Why:** in a race, two players on the same path only differ in speed. Shortcuts give them a choice to make.
 - **Checked:** a test bot played the whole level with key presses. It took about 40 seconds on the safe route and 35 with the shortcuts.
 
+### Each area has its own colours
+
+- **Chose:** sunset in the field, violet night over the rooftops, dawn above the clouds. Each area has its own group of colours in `palette.ts`, and the skies fade into each other as you climb.
+- **Considered:** one dark blue-grey background everywhere, which is how it looked before.
+- **Why:** the old one was easy to read but dull. Colour shows how far you've climbed. Bright red is still kept for danger, so oni stand out against every sky.
+
 ### Checkpoints only move up
 
 - **Chose:** a lantern only becomes the respawn point if it's higher than the current one.

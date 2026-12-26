@@ -4,7 +4,7 @@ A small pixel-art platformer. Cut through the oni, dodge the spikes, and climb t
 
 **Play it: https://nbkurian11.github.io/ronin-climb/** (needs a keyboard)
 
-![The ronin on a narrow ledge above a pit of spikes, with an oni patrolling the ledge above](docs/screenshot.png)
+![The ronin on a wooden ledge at night, with lit pagodas below and a bed of spikes above](docs/screenshot.png)
 
 ## Controls
 

@@ -19,8 +19,8 @@ interface LayerDef {
 
 // Back to front. Further layers have smaller f, so they move less: that's the depth illusion.
 const LAYERS: LayerDef[] = [
-  { key: 'bg-mountains', areas: ['field', 'roofs'], f: 0.06, bottom: 470 },
-  { key: 'bg-hills', areas: ['field'], f: 0.15, bottom: 520 },
+  { key: 'bg-mountains', areas: ['field', 'roofs'], f: 0.06, bottom: 530 },
+  { key: 'bg-hills', areas: ['field'], f: 0.15, bottom: 560 },
   { key: 'bg-grass', areas: ['field'], f: 0.3, bottom: 556 },
   { key: 'bg-pagodas', areas: ['roofs'], f: 0.18, bottom: 540 },
   { key: 'bg-cloudband', areas: ['roofs'], f: 0.35, bottom: 610, drift: 6, alpha: 0.85 },
@@ -39,6 +39,7 @@ interface Layer {
 
 export class Background {
   private layers: Layer[] = [];
+  private skies: Partial<Record<Area, Phaser.GameObjects.Image>> = {};
   private stars: Phaser.GameObjects.TileSprite;
 
   /**
@@ -52,7 +53,11 @@ export class Background {
     const { width: W, height: H } = scene.scale;
     const pin = <T extends Phaser.GameObjects.Components.ScrollFactor>(o: T) => o.setScrollFactor(0);
 
-    pin(scene.add.image(0, 0, 'bg-sky').setOrigin(0).setDepth(-100));
+    // One sky per area. The rooftops sky is always solid at the back; the other two fade in over it.
+    // (Field and sky never show together, because the rooftops are always between them.)
+    pin(scene.add.image(0, 0, 'bg-sky-roofs').setOrigin(0).setDepth(-102));
+    for (const area of ['field', 'sky'] as const)
+      this.skies[area] = pin(scene.add.image(0, 0, `bg-sky-${area}`).setOrigin(0).setDepth(-101));
     this.stars = pin(scene.add.tileSprite(0, 0, W, H, 'bg-stars').setOrigin(0).setDepth(-99));
     pin(scene.add.image(W - 200, 108, 'bg-moon').setDepth(-98)); // clear of the HUD and menu title
 
@@ -94,7 +99,8 @@ export class Background {
       sprite.setAlpha(weight * (def.alpha ?? 1));
       sprite.setVisible(weight > 0.01); // skip drawing fully faded layers
     }
-    this.stars.setAlpha(0.35 + 0.65 * w.sky);
+    for (const area of ['field', 'sky'] as const) this.skies[area]?.setAlpha(w[area]).setVisible(w[area] > 0.01);
+    this.stars.setAlpha(0.4 + 0.6 * w.roofs); // brightest in the middle of the night
   }
 }
 

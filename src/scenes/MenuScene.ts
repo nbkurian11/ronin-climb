@@ -20,7 +20,7 @@ export class MenuScene extends Phaser.Scene {
     this.background = new Background(this); // static: the moonlit field
 
     pixelText(this, cx, 56, 'RONIN CLIMB', 'moon', 3).setOrigin(0.5, 0);
-    pixelText(this, cx, 116, 'Cut through the oni. Reach the shrine.', 'stoneLight').setOrigin(0.5, 0);
+    pixelText(this, cx, 116, 'Cut through the oni. Reach the shrine.', 'moon').setOrigin(0.5, 0);
     playPose(this.add.sprite(cx, 176, 'ronin'), 'idle');
 
     // Controls card
@@ -49,7 +49,7 @@ export class MenuScene extends Phaser.Scene {
 
     const best = loadBest();
     if (best !== null) pixelText(this, cx, H - 64, `Best ${formatTime(best)}`, 'gold').setOrigin(0.5, 0);
-    pixelText(this, cx, H - 36, 'Up/Down to choose, Enter to select', 'stoneLight').setOrigin(0.5, 0);
+    pixelText(this, cx, H - 36, 'Up/Down to choose, Enter to select', 'moon').setOrigin(0.5, 0);
   }
 
   update(_time: number, delta: number): void {
