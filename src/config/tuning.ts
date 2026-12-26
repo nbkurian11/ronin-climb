@@ -21,6 +21,16 @@ export const TUNING = {
   coyoteTimeMs: 90, // grace period to jump after walking off a ledge
   jumpBufferMs: 110, // pressing jump this early before landing still counts
 
+  // Sword
+  slashActiveMs: 120, // how long the blade can hit things after you press slash
+  slashCooldownMs: 260, // minimum time between slashes (includes the active time)
+  slashReach: 52, // how far in front of you the blade hits
+  slashHeight: 48, // how tall the blade's hit area is
+
+  // Enemies and death
+  oniSpeed: 90, // patrol speed of the oni
+  respawnDelayMs: 450, // pause between dying and reappearing at the checkpoint
+
   // Camera
   cameraLerp: 0.15, // 0..1, how quickly the camera catches up (1 = locked on)
 } as const;

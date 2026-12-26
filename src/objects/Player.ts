@@ -7,9 +7,14 @@ import type { Controls } from '../input/controls';
 export class Player extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
   facing: 1 | -1 = 1;
+  dead = false;
 
   private coyoteMs = 0; // counts down after leaving the ground
   private bufferMs = 0; // counts down after pressing jump
+  private jumpCutDone = true;
+  private slashActiveMs = 0; // > 0 while the blade can hit
+  private slashCooldownMs = 0; // > 0 while you can't slash again
+  private slashFx: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'ronin');
@@ -19,13 +24,27 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setSize(14, 36).setOffset(7, 4);
     this.body.setMaxVelocity(10000, TUNING.maxFallSpeed);
     this.body.setCollideWorldBounds(true);
+    this.slashFx = scene.add.image(x, y, 'slash').setVisible(false).setDepth(5);
   }
 
   get onGround(): boolean {
     return this.body.blocked.down || this.body.touching.down;
   }
 
+  get isSlashing(): boolean {
+    return this.slashActiveMs > 0;
+  }
+
+  /** The area in front of the ronin that the blade hits this frame. */
+  get slashHitbox(): Phaser.Geom.Rectangle {
+    const w = TUNING.slashReach;
+    const h = TUNING.slashHeight;
+    const left = this.facing === 1 ? this.x + 4 : this.x - 4 - w;
+    return new Phaser.Geom.Rectangle(left, this.y - h / 2, w, h);
+  }
+
   update(controls: Controls, deltaMs: number): void {
+    if (this.dead) return;
     const dt = deltaMs / 1000;
     const body = this.body;
 
@@ -53,9 +72,36 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       body.velocity.y *= TUNING.jumpCutMultiplier;
       this.jumpCutDone = true;
     }
+
+    // --- Sword: never touches velocity, so slashing never slows you down ---
+    this.slashActiveMs -= deltaMs;
+    this.slashCooldownMs -= deltaMs;
+    if (controls.slashPressed && this.slashCooldownMs <= 0) {
+      this.slashActiveMs = TUNING.slashActiveMs;
+      this.slashCooldownMs = TUNING.slashCooldownMs;
+      this.slashFx.setVisible(true).setAlpha(1).setFlipX(this.facing === -1);
+      this.scene.tweens.add({ targets: this.slashFx, alpha: 0, duration: TUNING.slashActiveMs + 60 });
+    }
+    const hb = this.slashHitbox;
+    this.slashFx.setPosition(hb.centerX, hb.centerY);
   }
 
-  private jumpCutDone = true;
+  die(): void {
+    this.dead = true;
+    this.body.stop();
+    this.body.enable = false;
+    this.slashFx.setVisible(false);
+    this.setTint(0xff4444);
+    this.scene.tweens.add({ targets: this, alpha: 0, duration: TUNING.respawnDelayMs * 0.8 });
+  }
+
+  respawn(x: number, y: number): void {
+    this.body.enable = true;
+    this.body.reset(x, y); // teleports and zeroes velocity
+    this.clearTint().setAlpha(1);
+    this.dead = false;
+    this.coyoteMs = this.bufferMs = this.slashActiveMs = this.slashCooldownMs = 0;
+  }
 }
 
 /** Move `value` toward `target` by at most `step`, without overshooting. */

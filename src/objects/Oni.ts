@@ -1,0 +1,47 @@
+import Phaser from 'phaser';
+import { TUNING } from '../config/tuning';
+
+// An oni walks back and forth between minX and maxX (worked out from the level grid).
+// It ignores gravity, so it can't fall off its ledge. Touching it kills you; slash it first.
+export class Oni extends Phaser.Physics.Arcade.Sprite {
+  declare body: Phaser.Physics.Arcade.Body;
+  alive = true;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, private minX: number, private maxX: number) {
+    super(scene, x, y, 'oni');
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    this.body.setAllowGravity(false).setImmovable(true);
+    this.body.setSize(22, 22).setOffset(3, 6);
+    this.setVelocityX(TUNING.oniSpeed);
+  }
+
+  update(): void {
+    if (!this.alive) return;
+    if (this.x <= this.minX) this.setVelocityX(TUNING.oniSpeed);
+    else if (this.x >= this.maxX) this.setVelocityX(-TUNING.oniSpeed);
+    this.setFlipX(this.body.velocity.x < 0);
+  }
+
+  slay(): void {
+    this.alive = false;
+    this.body.enable = false; // stops moving and stops colliding immediately
+    const sparks = this.scene.add.particles(this.x, this.y, 'spark', {
+      speed: { min: 80, max: 260 },
+      lifespan: 400,
+      scale: { start: 1.5, end: 0 },
+      tint: [0xff5533, 0xffd23f],
+      emitting: false,
+    });
+    sparks.explode(16);
+    this.scene.tweens.add({
+      targets: this,
+      alpha: 0,
+      scaleX: 1.6,
+      scaleY: 0.2,
+      duration: 160,
+      onComplete: () => this.destroy(),
+    });
+    this.scene.time.delayedCall(600, () => sparks.destroy());
+  }
+}

@@ -2,23 +2,35 @@ import Phaser from 'phaser';
 import { TUNING } from '../config/tuning';
 import { Controls } from '../input/controls';
 import { LEVEL_1, TILE } from '../levels/level1';
+import { Oni } from '../objects/Oni';
 import { Player } from '../objects/Player';
 
 const ROCK = 0;
 const LEDGE = 1;
 
+type Point = { x: number; y: number };
+
 export class GameScene extends Phaser.Scene {
   private player!: Player;
   private controls!: Controls;
+  private enemies: Oni[] = [];
+  private respawnPoint: Point = { x: 0, y: 0 };
+  private won = false;
 
   constructor() {
     super('Game');
   }
 
+  // NOTE: create() runs again on every scene.restart(), but the constructor does NOT.
+  // So all per-run state is reset here, not in field initialisers.
   create(): void {
+    this.enemies = [];
+    this.won = false;
+
     const rows = LEVEL_1;
     const worldW = rows[0].length * TILE;
     const worldH = rows.length * TILE;
+    const at = (c: number, r: number) => rows[r]?.[c] ?? '#';
 
     this.drawBackground(worldH);
 
@@ -33,19 +45,75 @@ export class GameScene extends Phaser.Scene {
       if (t.index === LEDGE) t.setCollision(false, false, true, false);
     });
 
-    // --- Spawn objects from the grid ---
-    let spawn = { x: 64, y: 64 };
+    // --- Spawn everything else from the grid ---
+    const spikes = this.physics.add.staticGroup();
+    const lanterns = this.physics.add.staticGroup();
+    const spikeArt = this.add.graphics();
+    let finish: Phaser.GameObjects.Zone | undefined;
+
     rows.forEach((row, r) =>
       [...row].forEach((ch, c) => {
-        const x = c * TILE + TILE / 2;
-        const y = r * TILE + TILE / 2;
-        if (ch === 'P') spawn = { x, y: y - 4 };
+        const x = c * TILE + TILE / 2; // tile centre
+        const floorY = (r + 1) * TILE; // bottom edge of the tile = the surface you stand on
+
+        switch (ch) {
+          case 'P':
+            this.respawnPoint = { x, y: floorY - 24 };
+            break;
+
+          case '^': {
+            spikeArt.fillStyle(0xd9d9e0);
+            for (let i = 0; i < 3; i++) {
+              const sx = c * TILE + i * 10.67;
+              spikeArt.fillTriangle(sx, floorY, sx + 5.33, floorY - 14, sx + 10.67, floorY);
+            }
+            // Hitbox a bit smaller than the art, so near-misses feel fair.
+            const zone = this.add.zone(x, floorY - 5, 24, 10);
+            spikes.add(zone);
+            break;
+          }
+
+          case 'E': {
+            // Walk outward until there's a wall/spike ahead or no floor beneath.
+            const walkable = (cc: number) => !'#^'.includes(at(cc, r)) && '#='.includes(at(cc, r + 1));
+            let minC = c;
+            let maxC = c;
+            while (walkable(minC - 1)) minC--;
+            while (walkable(maxC + 1)) maxC++;
+            const oni = new Oni(this, x, floorY - 14, minC * TILE + 14, (maxC + 1) * TILE - 14);
+            this.enemies.push(oni);
+            break;
+          }
+
+          case 'C': {
+            const lantern = lanterns.create(x, floorY - 18, 'lantern_off') as Phaser.Physics.Arcade.Sprite;
+            lantern.setData('lit', false);
+            break;
+          }
+
+          case 'F':
+            this.drawTorii(x, floorY);
+            finish = this.add.zone(x, floorY - 40, 40, 80);
+            this.physics.add.existing(finish, true);
+            break;
+        }
       }),
     );
 
     this.controls = new Controls(this);
-    this.player = new Player(this, spawn.x, spawn.y);
+    this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
+    this.player.setDepth(4);
+
+    // --- Collisions and triggers ---
     this.physics.add.collider(this.player, layer);
+    this.physics.add.overlap(this.player, spikes, () => this.killPlayer());
+    this.physics.add.overlap(this.player, lanterns, (_p, l) => {
+      const lantern = l as Phaser.Physics.Arcade.Sprite;
+      if (lantern.getData('lit')) return;
+      lantern.setData('lit', true).setTexture('lantern_on');
+      this.respawnPoint = { x: lantern.x, y: lantern.y - 6 };
+    });
+    if (finish) this.physics.add.overlap(this.player, finish, () => this.reachFinish());
 
     // --- World + camera ---
     this.physics.world.setBounds(0, 0, worldW, worldH);
@@ -55,10 +123,60 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.won) return;
+
     this.player.update(this.controls, delta);
+    this.enemies.forEach((e) => e.update());
+
+    // Order matters: check the sword BEFORE body contact, so a slash that
+    // lands on the same frame you touch an oni counts as a kill, not a death.
+    if (this.player.isSlashing) {
+      const hb = this.player.slashHitbox;
+      for (const oni of this.enemies) {
+        if (oni.alive && Phaser.Geom.Intersects.RectangleToRectangle(hb, oni.getBounds())) {
+          oni.slay();
+          this.cameras.main.shake(70, 0.004);
+        }
+      }
+      this.enemies = this.enemies.filter((e) => e.alive);
+    }
+    this.physics.overlap(this.player, this.enemies, () => this.killPlayer());
+  }
+
+  private killPlayer(): void {
+    if (this.player.dead || this.won) return;
+    this.player.die();
+    this.cameras.main.shake(140, 0.008);
+    this.time.delayedCall(TUNING.respawnDelayMs, () => {
+      this.player.respawn(this.respawnPoint.x, this.respawnPoint.y);
+    });
+  }
+
+  private reachFinish(): void {
+    if (this.won || this.player.dead) return;
+    this.won = true;
+    this.player.body.stop();
+    this.player.body.setAllowGravity(false);
+    this.add
+      .text(this.scale.width / 2, this.scale.height / 2, 'SHRINE REACHED', { fontSize: '48px', color: '#ffcc55' })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(10);
+  }
+
+  private drawTorii(x: number, floorY: number): void {
+    const g = this.add.graphics();
+    g.fillStyle(0xc7372f);
+    g.fillRect(x - 34, floorY - 84, 8, 84); // left post
+    g.fillRect(x + 26, floorY - 84, 8, 84); // right post
+    g.fillRect(x - 44, floorY - 92, 88, 9); // top beam (kasagi)
+    g.fillRect(x - 36, floorY - 70, 72, 6); // lower beam (nuki)
+    g.fillStyle(0x1b1b26);
+    g.fillRect(x - 44, floorY - 95, 88, 3);
   }
 
   private drawBackground(worldH: number): void {
+    this.add.circle(760, 110, 46, 0xf2e6c4).setScrollFactor(0); // moon stays put, behind mountains
     // Far mountains move slower than the camera (scrollFactor < 1) = parallax depth.
     // With scrollFactor f, an object appears at (y - f * cameraScrollY) on screen,
     // so we place the mountain base where it lines up with the screen bottom at the start.
@@ -71,6 +189,5 @@ export class GameScene extends Phaser.Scene {
       const x = i * 260 - 100;
       g.fillTriangle(x, base, x + 200, base - 300 - (i % 3) * 90, x + 400, base);
     }
-    this.add.circle(760, 110, 46, 0xf2e6c4).setScrollFactor(0); // moon stays put
   }
 }

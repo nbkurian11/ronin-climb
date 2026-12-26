@@ -4,7 +4,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 
 // The game config: canvas size, renderer, physics engine, and which scenes exist.
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO, // WebGL if available, otherwise Canvas
   parent: 'game', // the <div id="game"> in index.html
   width: 960,
@@ -24,3 +24,8 @@ new Phaser.Game({
   },
   scene: [BootScene, GameScene], // the first one listed starts automatically
 });
+
+// Dev only: lets you poke the game from the browser console, e.g.
+//   game.scene.getScene('Game').player.setPosition(500, 2700)
+// Vite removes this block from production builds.
+if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
