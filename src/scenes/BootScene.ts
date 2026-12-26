@@ -98,8 +98,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   update(): void {
-    // Textures are ready; move on. (Stage 3 will send this to the menu instead.)
-    this.scene.start('Game');
+    // Textures are ready; move on to the start screen.
+    this.scene.start('Menu');
   }
 
   private makeTexture(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {

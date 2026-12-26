@@ -4,6 +4,7 @@ import { Controls } from '../input/controls';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
 import { Player } from '../objects/Player';
+import { formatTime, loadBest, saveBest } from '../util/time';
 
 const ROCK = 0;
 const LEDGE = 1;
@@ -16,6 +17,12 @@ export class GameScene extends Phaser.Scene {
   private enemies: Oni[] = [];
   private respawnPoint: Point = { x: 0, y: 0 };
   private won = false;
+  private elapsedMs = 0;
+  private deaths = 0;
+  private timerText!: Phaser.GameObjects.Text;
+  private deathText!: Phaser.GameObjects.Text;
+  private restartKey!: Phaser.Input.Keyboard.Key;
+  private menuKey!: Phaser.Input.Keyboard.Key;
 
   constructor() {
     super('Game');
@@ -26,6 +33,8 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.enemies = [];
     this.won = false;
+    this.elapsedMs = 0;
+    this.deaths = 0;
 
     const rows = LEVEL_1;
     const worldW = rows[0].length * TILE;
@@ -112,6 +121,7 @@ export class GameScene extends Phaser.Scene {
       if (lantern.getData('lit')) return;
       lantern.setData('lit', true).setTexture('lantern_on');
       this.respawnPoint = { x: lantern.x, y: lantern.y - 6 };
+      this.flash('Checkpoint');
     });
     if (finish) this.physics.add.overlap(this.player, finish, () => this.reachFinish());
 
@@ -120,10 +130,31 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, worldW, worldH);
     cam.startFollow(this.player, true, TUNING.cameraLerp, TUNING.cameraLerp);
+
+    // --- HUD: scrollFactor(0) pins text to the screen instead of the world ---
+    const hud = { fontSize: '22px', color: '#f3ead3', fontFamily: 'monospace' };
+    this.timerText = this.add.text(16, 12, '0:00.00', hud).setScrollFactor(0).setDepth(10);
+    this.deathText = this.add.text(16, 40, 'Deaths 0', { ...hud, fontSize: '16px' }).setScrollFactor(0).setDepth(10);
+    this.add
+      .text(this.scale.width - 16, 12, 'R restart   Esc menu', { ...hud, fontSize: '14px', color: '#8f8a7c' })
+      .setOrigin(1, 0)
+      .setScrollFactor(0)
+      .setDepth(10);
+
+    const kb = this.input.keyboard!;
+    this.restartKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+    this.menuKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
   }
 
   update(_time: number, delta: number): void {
+    // These work at any time, including on the win screen.
+    if (Phaser.Input.Keyboard.JustDown(this.restartKey)) return void this.scene.restart();
+    if (Phaser.Input.Keyboard.JustDown(this.menuKey)) return void this.scene.start('Menu');
     if (this.won) return;
+
+    // The timer keeps running while you're dead: deaths cost time.
+    this.elapsedMs += delta;
+    this.timerText.setText(formatTime(this.elapsedMs));
 
     this.player.update(this.controls, delta);
     this.enemies.forEach((e) => e.update());
@@ -146,6 +177,8 @@ export class GameScene extends Phaser.Scene {
   private killPlayer(): void {
     if (this.player.dead || this.won) return;
     this.player.die();
+    this.deaths++;
+    this.deathText.setText(`Deaths ${this.deaths}`);
     this.cameras.main.shake(140, 0.008);
     this.time.delayedCall(TUNING.respawnDelayMs, () => {
       this.player.respawn(this.respawnPoint.x, this.respawnPoint.y);
@@ -157,11 +190,31 @@ export class GameScene extends Phaser.Scene {
     this.won = true;
     this.player.body.stop();
     this.player.body.setAllowGravity(false);
-    this.add
-      .text(this.scale.width / 2, this.scale.height / 2, 'SHRINE REACHED', { fontSize: '48px', color: '#ffcc55' })
+
+    const best = loadBest();
+    const isNewBest = best === null || this.elapsedMs < best;
+    if (isNewBest) saveBest(this.elapsedMs);
+
+    const { width, height } = this.scale;
+    const cx = width / 2;
+    const ui = (obj: Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth) =>
+      obj.setScrollFactor(0).setDepth(20);
+    ui(this.add.rectangle(cx, height / 2, 460, 260, 0x0d0d12, 0.88));
+    ui(this.add.text(cx, height / 2 - 85, 'SHRINE REACHED', { fontSize: '40px', color: '#ffcc55' }).setOrigin(0.5));
+    ui(this.add.text(cx, height / 2 - 25, formatTime(this.elapsedMs), { fontSize: '44px', color: '#ffffff', fontFamily: 'monospace' }).setOrigin(0.5));
+    const sub = isNewBest ? 'New best!' : `Best ${formatTime(best!)}`;
+    ui(this.add.text(cx, height / 2 + 25, `${sub}    Deaths ${this.deaths}`, { fontSize: '20px', color: '#d8d4c8' }).setOrigin(0.5));
+    ui(this.add.text(cx, height / 2 + 80, 'R  run again      Esc  menu', { fontSize: '18px', color: '#8f8a7c' }).setOrigin(0.5));
+  }
+
+  /** Briefly show a message in the middle-top of the screen. */
+  private flash(message: string): void {
+    const t = this.add
+      .text(this.scale.width / 2, 90, message, { fontSize: '26px', color: '#ffcc55' })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(10);
+    this.tweens.add({ targets: t, alpha: 0, y: 70, delay: 600, duration: 500, onComplete: () => t.destroy() });
   }
 
   private drawTorii(x: number, floorY: number): void {
