@@ -12,6 +12,8 @@
     "phaser": "^4.3.0"
   },
   "devDependencies": {
+    "@fontsource/zen-antique": "^6.0.0",
+    "@fontsource/zen-kaku-gothic-new": "^6.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

@@ -1,41 +1,6 @@
 import Phaser from 'phaser';
-import { makeArt } from './pixel';
-
-// The ronin: 25 x 20 art pixels (50 x 40 on screen), facing right.
-// The width is ODD on purpose: the sprite's centre is then the middle of column 12,
-// and the body (hakama, columns 9-15 = 7 art px = 14 screen px) is centred on it.
-// With an even width the centre falls between two columns and an odd-width body
-// can't be centred, so the hitbox would sit 1 art pixel off and flip unevenly.
-// Columns 16+ are the arm and katana: outside the hitbox, so the sword never counts.
-//   g gold hat   t hat brim   k ink   m moon (robe, blade)   s stoneLight (hakama, blade edge)
-//   w wood (hilt, sandals)
-export const RONIN_W = 25;
-export const RONIN_H = 20;
-
-const RONIN = [
-  '............gg...........',
-  '..........gggggg........m',
-  '........gggggggggg.....ms',
-  '......tttttttttttttt..ms.',
-  '..........kkkkmk.....ms..',
-  '..........mmmmmm....ms...',
-  '..........smmmmmm..ms....',
-  '..........smmmmmmmg......',
-  '..........smmmmmww.......',
-  '..........kkkkkkw........',
-  '..........ssssss.........',
-  '..........ssssss.........',
-  '.........sssssss.........',
-  '.........sssssss.........',
-  '.........sssssss.........',
-  '.........sss.sss.........',
-  '..........ss..ss.........',
-  '..........ss..ss.........',
-  '..........ss..ss.........',
-  '.........www..www........',
-];
-
-const KEY = { g: 'gold', t: 'tan', k: 'ink', m: 'moon', s: 'stoneLight', S: 'stone', w: 'wood' } as const;
+import { css, type ColorName } from '../config/palette';
+import { paint, polygon, vertical, type Ctx, type Pt } from './paint';
 
 /**
  * Everything the ronin can be doing. The player, the ghost and the online rival all
@@ -51,146 +16,270 @@ export function playPose(sprite: Phaser.GameObjects.Sprite, pose: Pose, speed = 
 }
 
 // ---------------------------------------------------------------------------
-// FRAMES. The upper body (hat to hakama, rows 0-14) is reused from the idle picture.
-// Each frame only says how far the body dips, where the feet are and where the blade points.
-// Every frame is the same 25x20 size, so the hitbox (offset 18, 14x36) never moves.
-// The near leg uses stoneLight and the far leg stone, so you can tell them apart.
+// The ronin is a small puppet. A Rig says where the feet and sword hand are and how the
+// body leans; drawRonin() works out knees and elbows and paints him facing right.
+// Each animation below is a function from time (0..1 through the animation) to a Rig.
+//
+// Every frame is the same size with the feet on the same line, so the picture can never
+// change the hitbox. Rig coordinates start between the feet: x forward, y down (up is negative).
 // ---------------------------------------------------------------------------
-type Spot = [x: number, y: number];
-interface Frame {
-  bob: number; // how many pixels the upper body dips
-  near: Spot; // feet (left pixel of the sandal)
-  far: Spot;
-  blade?: Spot; // blade tip; leave out to keep the resting katana
+export const RONIN_W = 88;
+export const RONIN_H = 60;
+/** The hitbox inside the picture: 14 x 36, centred, standing on the ground line. */
+export const RONIN_BODY = { x: 37, y: 14, w: 14, h: 36 };
+const GROUND = RONIN_BODY.y + RONIN_BODY.h;
+
+interface Rig {
+  lean: number; // body tilt in radians, positive = forward
+  dip: number; // how far the hips drop
+  near: Pt; // feet
+  far: Pt;
+  hand: Pt; // sword hand
+  blade: number; // blade angle in radians: 0 = forward, negative = up
+  wind: number; // where the scarf is in its wave, in radians
+  lift: number; // scarf rises (negative) or hangs (positive), per link
+  hat: boolean;
+  topple: number; // whole body rotation, for falling over
 }
 
-const FRAMES: Partial<Record<Pose, { fps: number; loop?: boolean; frames: Frame[] }>> = {
-  run: {
-    fps: 12,
-    loop: true,
-    frames: [
-      { bob: 1, near: [15, 19], far: [7, 19] }, // contact: near leg forward
-      { bob: 0, near: [12, 19], far: [8, 17] }, // passing: far foot kicked up behind
-      { bob: 1, near: [7, 19], far: [15, 19] }, // legs swapped
-      { bob: 0, near: [8, 17], far: [12, 19] },
-    ],
+const REST: Rig = {
+  lean: 0.05, dip: 0, near: [4, 0], far: [-4, 0], hand: [8, -17], blade: -0.95, wind: 0, lift: 0.5, hat: true, topple: 0,
+};
+const TAU = Math.PI * 2;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/** One foot of the run cycle: slides back along the ground, then swings forward through the air. */
+const stride = (phase: number): Pt => [11 * Math.cos(phase), -8 * Math.max(0, -Math.sin(phase))];
+
+const ANIMATIONS: Record<Pose, { frames: number; fps: number; loop: boolean; rig: (t: number) => Partial<Rig> }> = {
+  idle: {
+    frames: 16, fps: 10, loop: true,
+    rig: (t) => ({ dip: 0.6 + 0.6 * Math.sin(t * TAU), hand: [8, -16.6 + 0.7 * Math.sin(t * TAU)], wind: t * TAU }),
   },
-  jump: { fps: 1, frames: [{ bob: 0, near: [14, 17], far: [8, 18] }] }, // front knee up
-  fall: { fps: 1, frames: [{ bob: 0, near: [15, 18], far: [7, 18] }] }, // legs apart
-  land: { fps: 1, frames: [{ bob: 3, near: [14, 19], far: [8, 19] }] }, // crouch
+  run: {
+    frames: 12, fps: 30, loop: true,
+    rig: (t) => ({
+      lean: 0.3, dip: 1.6 + 1.1 * Math.cos(t * 2 * TAU),
+      near: stride(t * TAU), far: stride(t * TAU + Math.PI),
+      hand: [-4 + 2 * Math.sin(t * TAU), -15], blade: Math.PI + 0.28, wind: -t * 2 * TAU, lift: -0.25,
+    }),
+  },
+  jump: {
+    frames: 6, fps: 14, loop: true,
+    rig: (t) => ({ lean: 0.16, near: [6, -8], far: [-6, -2], hand: [7, -20], blade: -1.2, wind: -t * TAU, lift: 1.1 }),
+  },
+  fall: {
+    frames: 6, fps: 16, loop: true,
+    rig: (t) => ({ lean: -0.05, near: [7, -3], far: [-7, -5], hand: [9, -22], blade: -0.7, wind: -t * TAU, lift: -1.3 }),
+  },
+  land: {
+    frames: 4, fps: 30, loop: false,
+    rig: (t) => ({ lean: 0.35, dip: lerp(7, 3, t), near: [7, 0], far: [-7, 0], hand: [9, -11], blade: -0.4, lift: -0.8 }),
+  },
   slash: {
-    fps: 17,
-    frames: [
-      { bob: 0, near: [15, 19], far: [7, 19], blade: [17, 0] }, // blade up
-      { bob: 1, near: [15, 19], far: [7, 19], blade: [24, 8] }, // straight ahead
-      { bob: 1, near: [15, 19], far: [7, 19], blade: [22, 16] }, // follow through
-    ],
+    frames: 8, fps: 44, loop: false,
+    rig: (t) => {
+      const angle = lerp(-2.3, 0.75, easeOut(t)); // from over the shoulder down to the front
+      return {
+        lean: lerp(-0.1, 0.32, easeOut(t)), dip: 2, near: [9, 0], far: [-8, 0],
+        hand: [9 * Math.cos(angle * 0.5) + 1, -19 + 8 * Math.sin(angle * 0.7)], blade: angle, wind: t * 3, lift: -0.4,
+      };
+    },
+  },
+  dead: {
+    frames: 8, fps: 20, loop: false,
+    rig: (t) => ({
+      lean: -0.15, dip: 3 * Math.sin(t * Math.PI), near: [5, 0], far: [-2, 0],
+      hand: [10, -12], blade: lerp(-0.5, 0.5, t), lift: -0.6, hat: false, topple: -1.45 * t * t,
+    }),
   },
 };
-const NEAR_HIP = 13; // x of the near leg's hip (the side facing forward)
-const FAR_HIP = 10;
-const BODY_ROWS = 15; // rows 0-14 are the upper body
-const HAND: Spot = [16, 9]; // where the blade starts
-const FIRST_BLADE_COL = 17; // in the resting picture, the katana starts here
 
-const emptyGrid = () => Array.from({ length: RONIN_H }, () => Array<string>(RONIN_W).fill('.'));
-const toRows = (grid: string[][]) => grid.map((r) => r.join(''));
+/** The middle joint of a two-part limb, bending toward `side` (1 = forward, -1 = back). */
+function joint([ax, ay]: Pt, [bx, by]: Pt, length: number, side: number): Pt {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.max(0.01, Math.hypot(dx, dy));
+  const out = Math.sqrt(Math.max(0, length * length - (d * d) / 4)) * side;
+  return [(ax + bx) / 2 + (dy / d) * out, (ay + by) / 2 - (dx / d) * out];
+}
 
-function drawFrame({ bob, near, far, blade }: Frame): string[] {
-  const grid = emptyGrid();
-  const put = (x: number, y: number, ch: string) => {
-    if (y >= 0 && y < RONIN_H && x >= 0 && x < RONIN_W) grid[y][x] = ch;
-  };
-  const line = ([x0, y0]: Spot, [x1, y1]: Spot, plot: (x: number, y: number) => void) => {
-    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-    for (let i = 0; i <= steps; i++)
-      plot(Math.round(x0 + ((x1 - x0) * i) / steps), Math.round(y0 + ((y1 - y0) * i) / steps));
-  };
+const OUTLINE = css('ink', 0.9);
 
-  RONIN.slice(0, BODY_ROWS).forEach((row, y) =>
-    [...row].forEach((ch, x) => {
-      // The hat reaches these columns too, but it's never moon or stoneLight. Row 7 is the sword guard.
-      const isBlade = x >= FIRST_BLADE_COL && (ch === 'm' || ch === 's' || y === 7);
-      if (ch !== '.' && !(blade && isBlade)) put(x, y + bob, ch);
-    }),
-  );
+/** Fill the current path with a thin dark outline, which keeps him readable on any sky. */
+function shape(c: Ctx, fill: string | CanvasGradient): void {
+  c.lineWidth = 1.3;
+  c.strokeStyle = OUTLINE;
+  c.stroke();
+  c.fillStyle = fill;
+  c.fill();
+}
 
-  const leg = (hipX: number, foot: Spot, color: string) => {
-    line([hipX, BODY_ROWS + bob], foot, (x, y) => {
-      put(x, y, color); // legs are 2 pixels wide
-      put(x + 1, y, color);
-    });
-    put(foot[0], foot[1], 'w'); // sandal
-    put(foot[0] + 1, foot[1], 'w');
-  };
-  leg(FAR_HIP, far, 'S'); // far leg first, so the near leg draws over it
-  leg(NEAR_HIP, near, 's');
-
-  if (blade) {
-    line([HAND[0], HAND[1] + bob], blade, (x, y) => put(x, y, 'm'));
-    put(HAND[0], HAND[1] + bob, 'g');
+function limb(c: Ctx, points: Pt[], width: number, color: ColorName): void {
+  for (const [w, stroke] of [[width + 1.3, OUTLINE], [width, css(color)]] as const) {
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.lineWidth = w;
+    c.strokeStyle = stroke;
+    c.stroke();
   }
-  return toRows(grid);
 }
 
-/** Second idle frame: the upper body sinks one pixel over still feet, like a slow breath. */
-function breatheOut(): string[] {
-  const rows = [...RONIN];
-  for (let y = BODY_ROWS; y > 0; y--) rows[y] = RONIN[y - 1];
-  rows[0] = '.'.repeat(RONIN_W);
-  return rows;
+function drawRonin(c: Ctx, r: Rig): void {
+  c.translate(RONIN_W / 2, GROUND);
+  c.rotate(r.topple);
+  const hip: Pt = [0, -15 + r.dip];
+  const along = (d: number, side = 0): Pt => [
+    hip[0] + Math.sin(r.lean) * d + Math.cos(r.lean) * side,
+    hip[1] - Math.cos(r.lean) * d + Math.sin(r.lean) * side,
+  ];
+  const neck = along(13);
+  const shoulder = along(10, 0.5);
+
+  // Scarf: a tapering ribbon that ripples backwards from the neck.
+  const upper: Pt[] = [];
+  const lower: Pt[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const x = neck[0] - i * 2.7;
+    const y = neck[1] + 1 + i * r.lift + Math.sin(r.wind + i * 0.85) * i * 0.32;
+    const half = 2 - i * 0.12;
+    upper.push([x, y - half]);
+    lower.unshift([x, y + half]);
+  }
+  polygon(c, [...upper, ...lower]);
+  const ribbon = c.createLinearGradient(neck[0], 0, neck[0] - 22, 0);
+  ribbon.addColorStop(0, css('scarf'));
+  ribbon.addColorStop(1, css('scarfDark'));
+  shape(c, ribbon);
+
+  // Legs in wide hakama trousers. The far one is darker, so you can tell them apart.
+  const leg = ([fx, fy]: Pt, hipX: number, color: ColorName) => {
+    const from: Pt = [hip[0] + hipX, hip[1]];
+    const ankle: Pt = [fx, fy - 2.4];
+    limb(c, [[fx - 1.2, fy - 0.9], [fx + 2.8, fy - 0.9]], 1.7, 'wood'); // sandal
+    limb(c, [from, joint(from, ankle, 6.9, 1), ankle], 5.4, color);
+  };
+  leg(r.far, -1.2, 'robeDark');
+  leg(r.near, 1.2, 'robe');
+
+  // Far arm, held in front of the chest.
+  const farHand: Pt = [shoulder[0] + 4, shoulder[1] + 6];
+  limb(c, [shoulder, joint(shoulder, farHand, 5, -1), farHand], 3.2, 'stoneLight');
+
+  // Robe, with crossed lapels and a sash.
+  polygon(c, [along(-1, -4.6), along(12, -4.4), along(13.5, 0), along(12, 4.4), along(-1, 4.8)]);
+  shape(c, vertical(c, neck[1], hip[1], [[0, css('white')], [0.55, css('moon')], [1, css('stoneLight')]]));
+  c.strokeStyle = css('robeDark');
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(...along(13, -2.5));
+  c.lineTo(...along(4, 3));
+  c.moveTo(...along(13, 3));
+  c.lineTo(...along(8, 0.4));
+  c.stroke();
+  limb(c, [along(1.2, -3.8), along(1.2, 4)], 2.2, 'gold');
+
+  // Head, then the wide straw hat.
+  const head = along(16.6, 0.8);
+  c.beginPath();
+  c.arc(head[0], head[1], 3.9, 0, TAU);
+  shape(c, css('skin'));
+  c.fillStyle = css('ink');
+  c.beginPath();
+  c.arc(head[0], head[1] - 0.5, 4, Math.PI * 0.95, TAU * 1.02); // hair
+  c.fill();
+  c.fillRect(head[0] + 1.6, head[1] + 0.3, 1.2, 1.3); // eye
+  if (r.hat) {
+    c.save();
+    c.translate(...along(18.4, 0.4));
+    c.rotate(r.lean * 0.7);
+    drawHat(c);
+    c.restore();
+  } else {
+    limb(c, [[head[0] - 2, head[1] - 4], [head[0] - 3.6, head[1] - 6]], 2, 'ink'); // topknot
+  }
+
+  // Sword, then the arm holding it.
+  const hand: Pt = [r.hand[0], r.hand[1] + r.dip];
+  c.save();
+  c.translate(...hand);
+  c.rotate(r.blade);
+  limb(c, [[-5, 0], [1.5, 0]], 1.7, 'woodDark');
+  c.beginPath(); // a slightly curved blade with a pointed tip
+  c.moveTo(2, -1);
+  c.quadraticCurveTo(14, -1.6, 24, -3.4);
+  c.quadraticCurveTo(15, 1.4, 2, 1.1);
+  c.closePath();
+  c.lineWidth = 0.8;
+  const steel = c.createLinearGradient(0, -2, 0, 1.4);
+  steel.addColorStop(0, css('white'));
+  steel.addColorStop(1, css('stoneLight'));
+  shape(c, steel);
+  limb(c, [[2, -2], [2, 2]], 1.3, 'gold'); // guard
+  c.restore();
+  limb(c, [shoulder, joint(shoulder, hand, 5.4, -1), hand], 3.6, 'moon');
+  c.beginPath();
+  c.arc(hand[0], hand[1], 1.7, 0, TAU);
+  shape(c, css('skin'));
 }
 
-/** The body without hat or sword, turned a quarter so he lies on his back. */
-function lyingDown(): string[] {
-  const grid = emptyGrid();
-  for (let y = 4; y < RONIN_H; y++)
-    for (let x = 9; x <= 15; x++) if (RONIN[y][x] !== '.') grid[RONIN_H - 1 - (15 - x)][y] = RONIN[y][x];
-  return toRows(grid);
+/** The hat, with the middle of its brim at (0, 0). */
+function drawHat(c: Ctx): void {
+  c.beginPath();
+  c.moveTo(-12.5, 1);
+  c.quadraticCurveTo(-5, -3, -1, -6.6);
+  c.quadraticCurveTo(0, -7.2, 1, -6.6);
+  c.quadraticCurveTo(5, -3, 12.5, 1);
+  c.quadraticCurveTo(0, 4, -12.5, 1);
+  c.closePath();
+  shape(c, vertical(c, -7, 3, [[0, css('moon')], [0.35, css('gold')], [1, css('straw')]]));
+  c.strokeStyle = css('wood', 0.45); // straw lines
+  c.lineWidth = 0.5;
+  for (const x of [-8, -4, 0, 4, 8]) {
+    c.beginPath();
+    c.moveTo(x * 0.12, -6);
+    c.lineTo(x, 1.8 - Math.abs(x) * 0.06);
+    c.stroke();
+  }
 }
 
 export function createRoninArt(scene: Phaser.Scene): void {
-  // One texture per frame (not one sheet): each frame's outline stays inside its own canvas.
-  const addPose = (pose: Pose, fps: number, loop: boolean, frames: string[][]) => {
-    frames.forEach((rows, i) =>
-      makeArt(scene, `ronin-${pose}-${i}`, RONIN_W, RONIN_H, (a) => a.rows(rows, KEY, { outline: 'ink' })),
-    );
-    scene.anims.create({
-      key: `ronin-${pose}`,
-      frames: frames.map((_, i) => ({ key: `ronin-${pose}-${i}` })),
-      frameRate: fps,
-      repeat: loop ? -1 : 0,
-    });
-  };
-
-  makeArt(scene, 'ronin', RONIN_W, RONIN_H, (a) => a.rows(RONIN, KEY, { outline: 'ink' }));
-  addPose('idle', 2, true, [RONIN, breatheOut()]);
   for (const pose of POSES) {
-    const def = FRAMES[pose];
-    if (def) addPose(pose, def.fps, def.loop ?? false, def.frames.map(drawFrame));
+    const { frames, fps, loop, rig } = ANIMATIONS[pose];
+    const keys = Array.from({ length: frames }, (_, i) => {
+      const key = `ronin-${pose}-${i}`;
+      const t = loop ? i / frames : i / (frames - 1); // a loop's last frame leads back to its first
+      paint(scene, key, RONIN_W, RONIN_H, (c) => drawRonin(c, { ...REST, ...rig(t) }));
+      return { key };
+    });
+    scene.anims.create({ key: `ronin-${pose}`, frames: keys, frameRate: fps, repeat: loop ? -1 : 0 });
   }
-  const kneel = drawFrame({ bob: 4, near: [14, 19], far: [8, 19], blade: [23, 17] });
-  addPose('dead', 8, false, [kneel, lyingDown()]);
 
   // The hat on its own: it flies off when he dies.
-  makeArt(scene, 'ronin-hat', 16, 6, (a) =>
-    a.rows(RONIN.slice(0, 4).map((r) => r.slice(6, 20).replace(/[ms]/g, '.')), KEY, { x: 1, y: 1, outline: 'ink' }),
-  );
+  paint(scene, 'ronin-hat', 28, 14, (c) => {
+    c.translate(14, 9);
+    drawHat(c);
+  });
 
-  // Sword slash: a pixel crescent, thick in the middle and thin at the tips.
-  makeArt(scene, 'slash', 28, 24, (a) => {
-    const cx = -2;
-    const cy = 12;
-    for (let y = 0; y < a.h; y++)
-      for (let x = 0; x < a.w; x++) {
-        const dx = x + 0.5 - cx;
-        const dy = y + 0.5 - cy;
-        const ang = Math.atan2(dy, dx);
-        if (Math.abs(ang) > 1.05) continue;
-        const r = Math.hypot(dx, dy);
-        const outer = 26;
-        const inner = outer - 1.5 - 5 * Math.cos(ang * 1.45);
-        if (r <= outer && r >= inner) a.dot(x, y, r < inner + 1 ? 'stoneLight' : 'moon');
-      }
+  // Sword slash: a crescent of light, thick in the middle, with a soft glow behind it.
+  paint(scene, 'slash', 56, 56, (c) => {
+    const crescent = (grow: number) => {
+      c.beginPath();
+      c.arc(0, 28, 50 + grow, -0.55, 0.55);
+      c.quadraticCurveTo(40 - grow, 28, 50 * Math.cos(0.55), 28 - 50 * Math.sin(0.55));
+      c.closePath();
+    };
+    c.filter = 'blur(3px)';
+    crescent(1);
+    c.fillStyle = css('water', 0.7);
+    c.fill();
+    c.filter = 'none';
+    crescent(0);
+    const shine = c.createLinearGradient(38, 0, 51, 0);
+    shine.addColorStop(0, css('water', 0.1));
+    shine.addColorStop(1, css('white', 0.95));
+    c.fillStyle = shine;
+    c.fill();
   });
 }

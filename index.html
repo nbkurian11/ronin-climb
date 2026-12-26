@@ -8,6 +8,10 @@
     <style>
       html, body { margin: 0; height: 100%; background: #0d0d12; }
       #game { width: 100vw; height: 100vh; }
+      #loading {
+        position: fixed; inset: 0; display: grid; place-items: center;
+        color: #f4ecd0; background: #0b0e1a; font: 20px Georgia, serif;
+      }
       #phone-note {
         position: fixed; inset: 0; box-sizing: border-box; padding: 24px;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
@@ -25,6 +29,7 @@
   </head>
   <body>
     <div id="game"></div>
+    <div id="loading">Painting the mountain...</div>
     <div id="phone-note" hidden>
       <h1>Ronin Climb</h1>
       <p>Best on a computer with a keyboard. The game has no touch controls.</p>

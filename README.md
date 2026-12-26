@@ -1,10 +1,10 @@
 # Ronin Climb
 
-A small pixel-art platformer. Cut through the oni, dodge the spikes, and climb to the shrine as fast as you can.
+A small hand-coded platformer. Cut through the oni, dodge the spikes, and climb to the shrine as fast as you can.
 
 **Play it: https://nbkurian11.github.io/ronin-climb/** (needs a keyboard)
 
-![The ronin on a wooden ledge at night, with lit pagodas below and a bed of spikes above](docs/screenshot.png)
+![The ronin slashing at an oni in a field at sunset, with a waterfall behind](docs/screenshot.png)
 
 ## Controls
 
@@ -46,4 +46,4 @@ Made with [Phaser](https://phaser.io/), TypeScript, and [Vite](https://vite.dev/
 
 ## Credits
 
-All art and sounds are made in code, so no outside assets are used.
+All art and sounds are made in code. The fonts are [Zen Antique](https://fonts.google.com/specimen/Zen+Antique) and [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New), used under the SIL Open Font License 1.1.

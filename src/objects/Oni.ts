@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { ONI_BODY } from '../art/oni';
+import { fit } from '../art/paint';
+import { RES } from '../config/view';
 import { TUNING } from '../config/tuning';
 
 // An oni walks back and forth between minX and maxX (worked out from the level grid).
@@ -9,12 +12,18 @@ export class Oni extends Phaser.Physics.Arcade.Sprite {
 
   constructor(scene: Phaser.Scene, x: number, y: number, private minX: number, private maxX: number) {
     super(scene, x, y, 'oni-0');
+    fit(this);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.body.setAllowGravity(false).setImmovable(true);
-    this.body.setSize(22, 22).setOffset(3, 6);
+    this.body.setSize(ONI_BODY.w * RES, ONI_BODY.h * RES).setOffset(ONI_BODY.x * RES, ONI_BODY.y * RES);
     this.setVelocityX(TUNING.oniSpeed);
     this.anims.play('oni-walk');
+  }
+
+  /** What the sword has to touch: a little bigger than the body, so close cuts count. */
+  get cutArea(): Phaser.Geom.Rectangle {
+    return new Phaser.Geom.Rectangle(this.x - 14, this.y - 14, 28, 28);
   }
 
   update(): void {
@@ -38,8 +47,8 @@ export class Oni extends Phaser.Physics.Arcade.Sprite {
     this.scene.tweens.add({
       targets: this,
       alpha: 0,
-      scaleX: 1.6,
-      scaleY: 0.2,
+      scaleX: 1.6 / RES,
+      scaleY: 0.2 / RES,
       duration: 160,
       onComplete: () => this.destroy(),
     });

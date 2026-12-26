@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { playPose, type Pose } from '../art/ronin';
+import { fit } from '../art/paint';
+import { playPose, RONIN_BODY, type Pose } from '../art/ronin';
+import { RES } from '../config/view';
 import { TUNING } from '../config/tuning';
 import type { Controls } from '../input/controls';
 
@@ -27,16 +29,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private slashFx: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'ronin');
+    super(scene, x, y, 'ronin-idle-0');
+    fit(this);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     // Hitbox narrower than the hat, so brushing a ledge with your hat doesn't stop you.
-    // The sprite is 50 wide (room for the katana). Offset 18 puts the 14-wide box on
-    // art columns 9-15, exactly over the body, centred on the sprite so it mirrors cleanly.
-    this.body.setSize(14, 36).setOffset(18, 4);
+    // It's centred in the picture, so it stays put when he turns around.
+    // Arcade physics wants texture pixels here, which are RES times bigger.
+    this.body.setSize(RONIN_BODY.w * RES, RONIN_BODY.h * RES).setOffset(RONIN_BODY.x * RES, RONIN_BODY.y * RES);
     this.body.setMaxVelocity(10000, TUNING.maxFallSpeed);
     this.body.setCollideWorldBounds(true);
-    this.slashFx = scene.add.image(x, y, 'slash').setVisible(false).setDepth(5);
+    this.slashFx = fit(scene.add.image(x, y, 'slash')).setVisible(false).setDepth(5);
   }
 
   get onGround(): boolean {
@@ -146,14 +149,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.enable = false;
     this.slashFx.setVisible(false);
     this.setPose('dead');
-    this.setTint(0xff8888);
+    this.setTint(0xffb0a8);
     this.scene.tweens.add({
       targets: this,
       alpha: 0,
       delay: TUNING.respawnDelayMs * 0.5,
       duration: TUNING.respawnDelayMs * 0.4,
     });
-    const hat = this.scene.add.image(this.x, this.y - 16, 'ronin-hat').setDepth(this.depth);
+    const hat = fit(this.scene.add.image(this.x, this.y - 17, 'ronin-hat')).setDepth(this.depth);
     this.scene.tweens.add({
       targets: hat,
       y: hat.y - 46,

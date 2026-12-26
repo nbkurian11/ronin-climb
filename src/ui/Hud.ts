@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { PALETTE, PX } from '../config/palette';
+import { PALETTE } from '../config/palette';
+import { VIEW } from '../config/view';
 import { TILE } from '../levels/level1';
 import { formatTime } from '../util/time';
-import { pixelText } from './font';
 import { panel } from './panel';
+import { text } from './text';
 
 const DEPTH = 100;
 // Keep every HUD element at least this far from the screen edges, which is where
@@ -16,10 +17,10 @@ const pin = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameO
 
 /** Everything drawn on top of the game: timer, deaths, height marker, messages, win screen. */
 export class Hud {
-  private timer: Phaser.GameObjects.BitmapText;
-  private deaths: Phaser.GameObjects.BitmapText;
-  private height: Phaser.GameObjects.BitmapText;
-  private dot: Phaser.GameObjects.Rectangle;
+  private timer: Phaser.GameObjects.Text;
+  private deaths: Phaser.GameObjects.Text;
+  private height: Phaser.GameObjects.Text;
+  private dot: Phaser.GameObjects.Arc;
   private barTop: number;
   private barH: number;
 
@@ -28,14 +29,14 @@ export class Hud {
     private startY: number, // player's starting y (bottom of the climb)
     private goalY: number, // the goal's y (top of the climb)
   ) {
-    const W = scene.scale.width;
+    const W = VIEW.w;
     const top = 16;
 
     // --- Left panel: timer, deaths, pause hint ---
-    pin(panel(scene, MARGIN, top, 152, 76));
-    this.timer = pin(pixelText(scene, MARGIN + 12, top + 10, '0:00.00', 'gold'));
-    this.deaths = pin(pixelText(scene, MARGIN + 12, top + 32, 'DEATHS 0'));
-    pin(pixelText(scene, MARGIN + 12, top + 54, 'ESC PAUSE', 'stoneLight'));
+    pin(panel(scene, MARGIN, top, 152, 80));
+    this.timer = pin(text(scene, MARGIN + 10, top + 4, '0:00.00', 'gold'));
+    this.deaths = pin(text(scene, MARGIN + 10, top + 27, 'Deaths 0'));
+    pin(text(scene, MARGIN + 10, top + 50, 'Esc to pause', 'stoneLight').setScale(0.85));
 
     // --- Right panel: height marker. A track with the goal at the top and you as a dot. ---
     const pw = 64;
@@ -45,10 +46,10 @@ export class Hud {
     pin(panel(scene, px, top, pw, ph));
     this.barTop = top + 22;
     this.barH = ph - 60;
-    pin(scene.add.rectangle(cx, this.barTop - 6, 7 * PX, 2 * PX, PALETTE.gold)); // goal tick
-    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, PX * 2, this.barH, PALETTE.haze)); // track
-    this.dot = pin(scene.add.rectangle(cx, this.barTop + this.barH, 4 * PX, 4 * PX, PALETTE.moon));
-    this.height = pin(pixelText(scene, cx, top + ph - 26, '^ 0M', 'moon').setOrigin(0.5, 0));
+    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.haze)); // track
+    pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
+    this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
+    this.height = pin(text(scene, cx, top + ph - 32, '0 m').setOrigin(0.5, 0));
   }
 
   update(elapsedMs: number, playerY: number): void {
@@ -56,33 +57,33 @@ export class Hud {
     const climbed = Phaser.Math.Clamp((this.startY - playerY) / (this.startY - this.goalY), 0, 1);
     this.dot.y = this.barTop + this.barH * (1 - climbed);
     const metersLeft = Math.max(0, Math.round((playerY - this.goalY) / TILE));
-    this.height.setText(`^ ${metersLeft}M`);
+    this.height.setText(`${metersLeft} m`);
   }
 
   setDeaths(n: number): void {
-    this.deaths.setText(`DEATHS ${n}`);
+    this.deaths.setText(`Deaths ${n}`);
   }
 
   /** Briefly show a message under the top of the screen. */
   flash(message: string): void {
-    const W = this.scene.scale.width;
-    const t = pin(pixelText(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
+    const W = VIEW.w;
+    const t = pin(text(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
     this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
   }
 
   showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean): void {
     const s = this.scene;
-    const { width: W, height: H } = s.scale;
+    const { w: W, h: H } = VIEW;
     const w = 440;
-    const h = 252;
+    const h = 262;
     const x = (W - w) / 2;
     const y = (H - h) / 2;
-    pin(panel(s, x, y, w, h, 0.92));
-    pin(pixelText(s, W / 2, y + 22, 'YOU REACHED', 'stoneLight').setOrigin(0.5, 0));
-    pin(pixelText(s, W / 2, y + 44, 'THE SHRINE', 'gold', 3).setOrigin(0.5, 0));
-    pin(pixelText(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 3).setOrigin(0.5, 0));
-    const bestLine = isNewBest ? 'NEW BEST!' : `BEST ${formatTime(best ?? 0)}`;
-    pin(pixelText(s, W / 2, y + 176, `${bestLine}   DEATHS ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
-    pin(pixelText(s, W / 2, y + 212, 'R RUN AGAIN   ESC MENU', 'stoneLight').setOrigin(0.5, 0));
+    pin(panel(s, x, y, w, h, 0.85));
+    pin(text(s, W / 2, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, W / 2, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
+    pin(text(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
+    const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
+    pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
+    pin(text(s, W / 2, y + 216, 'R  run again      Esc  menu', 'stoneLight').setOrigin(0.5, 0));
   }
 }

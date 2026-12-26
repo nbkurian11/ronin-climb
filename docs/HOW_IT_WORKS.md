@@ -10,7 +10,7 @@ Each stage of the project adds a section.
 | `src/scenes` | The screens: Boot (draws the art), Menu, Game, Pause |
 | `src/objects` | Things that move: the player and the oni |
 | `src/levels` | The level, written as text |
-| `src/art` | Pixel art, drawn in code |
+| `src/art` | All the art, painted in code |
 | `src/audio` | Sound effects, made in code |
 | `src/config` | Every colour, and every number that controls how the game feels |
 
@@ -22,11 +22,29 @@ Each stage of the project adds a section.
 - **Considered:** letting the player code pick textures and frames directly.
 - **Why:** the ghost and the online rival need to look the same without running the player's physics. With pose names, a recording only needs a position, a direction and one word.
 
-### One upper body, many legs
+### Smooth art, painted in code
 
-- **Chose:** each frame reuses the idle upper body and only describes the dip, the feet and the blade tip.
-- **Considered:** drawing every frame by hand as its own picture.
-- **Why:** a change to the hat or robe updates every frame at once. The cost is less detailed movement. All frames are the same size, so an animation can never change the hitbox.
+- **Chose:** all art is painted at startup with the browser's canvas API: gradients, curves and soft light. The game is drawn at 1920 x 1080 but laid out in 960 x 540 units, so positions and speeds stay simple.
+- **Considered:** pixel art, which the game used first, and downloaded sprite packs.
+- **Why:** I wanted a richer look than pixels, and painting in code means no licenses and tiny downloads. The cost is about four times as many pixels to draw as before.
+
+### The ronin is a puppet
+
+- **Chose:** a small skeleton. Each animation is a function that says where the feet and sword hand are at a given moment, and the code works out the knees and elbows.
+- **Considered:** drawing every frame separately.
+- **Why:** more frames are free, so movement is smooth, and a change to the hat updates every frame at once. All frames are the same size with the feet on the same line, so an animation can never change the hitbox.
+
+### The picture of the level is separate from its collisions
+
+- **Chose:** an invisible tile grid does the collisions, and painted images show the level.
+- **Considered:** drawing the tiles directly.
+- **Why:** grass and rough edges can hang over a tile without changing how the game plays. A test bot's times were the same before and after the new art.
+
+### The waterfall is two sliding pictures
+
+- **Chose:** two strips of streaks that repeat top to bottom, sliding down at different speeds, with particles for mist and spray.
+- **Considered:** simulating the water, or a video.
+- **Why:** two speeds are enough to look like depth, and it costs almost nothing to draw. It isn't drawn at all once you climb past it.
 
 ### The player announces, the scene reacts
 
