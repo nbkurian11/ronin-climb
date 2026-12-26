@@ -1,0 +1,72 @@
+# How it works
+
+Notes on the big decisions: what I chose, what else I considered, and why.
+Each stage of the project adds a section.
+
+## Where things are
+
+| Folder | What's in it |
+| --- | --- |
+| `src/scenes` | The screens: Boot (draws the art), Menu, Game, Pause |
+| `src/objects` | Things that move: the player and the oni |
+| `src/levels` | The level, written as text |
+| `src/art` | Pixel art, drawn in code |
+| `src/audio` | Sound effects, made in code |
+| `src/config` | Every colour, and every number that controls how the game feels |
+
+## Stage 1: the single player game
+
+### Animations are named poses
+
+- **Chose:** the player always has one pose name (`idle`, `run`, `jump`, `fall`, `land`, `slash`, `dead`), and `playPose()` draws it.
+- **Considered:** letting the player code pick textures and frames directly.
+- **Why:** the ghost and the online rival need to look the same without running the player's physics. With pose names, a recording only needs a position, a direction and one word.
+
+### One upper body, many legs
+
+- **Chose:** each frame reuses the idle upper body and only describes the dip, the feet and the blade tip.
+- **Considered:** drawing every frame by hand as its own picture.
+- **Why:** a change to the hat or robe updates every frame at once. The cost is less detailed movement. All frames are the same size, so an animation can never change the hitbox.
+
+### The player announces, the scene reacts
+
+- **Chose:** the player emits events such as `ronin-jump`. The scene adds the sound and the dust.
+- **Considered:** playing sounds inside the player class.
+- **Why:** the player code stays about movement, and the ghost can reuse the art without making noise.
+
+### Sounds made in code
+
+- **Chose:** short tones and filtered noise from the browser's Web Audio API.
+- **Considered:** free sound files.
+- **Why:** nothing to download, license or credit. The cost is that they sound simple and retro, which suits the art.
+
+### Hit stop
+
+- **Chose:** a kill freezes the action for 45 ms, but the timer keeps running.
+- **Considered:** no freeze, or pausing the timer too.
+- **Why:** the short freeze makes a cut feel solid. The timer keeps running so that race time always matches real time, which online racing needs.
+
+### Level design: one idea per section, plus shortcuts
+
+- **Chose:** six sections that each teach or test one thing. Three have a faster, riskier route, and two of those skip a lantern.
+- **Considered:** one fixed path with more enemies.
+- **Why:** in a race, two players on the same path only differ in speed. Shortcuts give them a choice to make.
+- **Checked:** a test bot played the whole level with key presses. It took about 40 seconds on the safe route and 35 with the shortcuts.
+
+### Checkpoints only move up
+
+- **Chose:** a lantern only becomes the respawn point if it's higher than the current one.
+- **Considered:** always using the last lantern touched, which is how it worked before.
+- **Why:** after skipping a lantern and falling back to it, lighting it would have cost you a higher checkpoint.
+
+### Best times belong to a level version
+
+- **Chose:** `LEVEL_VERSION` is part of the name the best time is saved under.
+- **Considered:** keeping old times, or deleting them.
+- **Why:** times from a different level can't be compared fairly. Raising one number gives everyone a fresh start, and ghosts will use the same number.
+
+### Phones get a message, not touch controls
+
+- **Chose:** a "best on a computer with a keyboard" screen, shown before the game loads.
+- **Considered:** on-screen buttons.
+- **Why:** the jumps need precise timing, which is poor on glass. The check looks at the device's main pointer, so touchscreen laptops aren't blocked, and a button lets tablets with keyboards continue.
