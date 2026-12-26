@@ -4,6 +4,9 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { PauseScene } from './scenes/PauseScene';
+import { phoneNote } from './ui/phoneNote';
+
+await phoneNote(); // on phones, wait here until the player says they have a keyboard
 
 // The game config: canvas size, renderer, physics engine, and which scenes exist.
 const game = new Phaser.Game({
