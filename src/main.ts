@@ -1,0 +1,24 @@
+import Phaser from 'phaser';
+import { TUNING } from './config/tuning';
+import { GameScene } from './scenes/GameScene';
+
+// The game config: canvas size, renderer, physics engine, and which scenes exist.
+new Phaser.Game({
+  type: Phaser.AUTO, // WebGL if available, otherwise Canvas
+  parent: 'game', // the <div id="game"> in index.html
+  width: 960,
+  height: 540,
+  backgroundColor: '#1b1b26',
+  scale: {
+    mode: Phaser.Scale.FIT, // scale to fit the window, keep aspect ratio
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  physics: {
+    default: 'arcade', // simple, fast box physics: perfect for platformers
+    arcade: {
+      gravity: { x: 0, y: TUNING.gravity },
+      debug: false,
+    },
+  },
+  scene: [GameScene],
+});
