@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playPose } from '../art/ronin';
 import { pixelText } from '../ui/font';
 import { MenuList } from '../ui/MenuList';
 import { panel } from '../ui/panel';
@@ -20,7 +21,7 @@ export class MenuScene extends Phaser.Scene {
 
     pixelText(this, cx, 56, 'RONIN CLIMB', 'moon', 3).setOrigin(0.5, 0);
     pixelText(this, cx, 116, 'Cut through the oni. Reach the shrine.', 'stoneLight').setOrigin(0.5, 0);
-    this.add.image(cx, 176, 'ronin');
+    playPose(this.add.sprite(cx, 176, 'ronin'), 'idle');
 
     // Controls card
     const cw = 420;
@@ -42,7 +43,8 @@ export class MenuScene extends Phaser.Scene {
     // Options
     new MenuList(this, cx - 56, 360, [
       { label: () => 'Start', action: () => this.scene.start('Game') },
-      { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggleShake() },
+      { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
+      { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggle('shake') },
     ]);
 
     const best = loadBest();

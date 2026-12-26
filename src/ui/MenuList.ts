@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
 import { pixelText, setTextColor } from './font';
 
 export interface MenuItem {
@@ -35,7 +36,9 @@ export class MenuList {
       if (['ArrowUp', 'KeyW'].includes(e.code)) this.move(-1);
       else if (['ArrowDown', 'KeyS'].includes(e.code)) this.move(1);
       else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) {
-        this.items[this.index].action();
+        const { action } = this.items[this.index];
+        action();
+        sfx.menuSelect(); // after the action, so turning sound on is audible and turning it off is silent
         this.refresh();
       } else if (e.code === 'Escape' && onBack) onBack();
     });
@@ -47,6 +50,7 @@ export class MenuList {
   }
 
   private move(dir: number): void {
+    sfx.menuMove();
     this.index = (this.index + dir + this.items.length) % this.items.length;
     this.refresh();
   }

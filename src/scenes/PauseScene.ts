@@ -16,7 +16,7 @@ export class PauseScene extends Phaser.Scene {
     const { width: W, height: H } = this.scale;
     this.add.rectangle(W / 2, H / 2, W, H, PALETTE.ink, 0.55); // dim the game
     const w = 300;
-    const h = 236;
+    const h = 252;
     panel(this, (W - w) / 2, (H - h) / 2, w, h, 0.92);
     pixelText(this, W / 2, (H - h) / 2 + 22, 'PAUSED', 'gold', 3).setOrigin(0.5, 0);
 
@@ -31,7 +31,8 @@ export class PauseScene extends Phaser.Scene {
       [
         { label: () => 'Resume', action: resume },
         { label: () => 'Restart', action: () => this.scene.start('Game') }, // restarts Game, stops Pause
-        { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggleShake() },
+        { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
+        { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggle('shake') },
         {
           label: () => 'Menu',
           action: () => {
