@@ -21,7 +21,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     // Hitbox narrower than the hat, so brushing a ledge with your hat doesn't stop you.
-    this.body.setSize(14, 36).setOffset(7, 4);
+    // The sprite is 50 wide (room for the katana). Offset 18 puts the 14-wide box on
+    // art columns 9-15, exactly over the body, centred on the sprite so it mirrors cleanly.
+    this.body.setSize(14, 36).setOffset(18, 4);
     this.body.setMaxVelocity(10000, TUNING.maxFallSpeed);
     this.body.setCollideWorldBounds(true);
     this.slashFx = scene.add.image(x, y, 'slash').setVisible(false).setDepth(5);

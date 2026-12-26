@@ -5,6 +5,7 @@ import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
 import { Player } from '../objects/Player';
 import { Hud } from '../ui/Hud';
+import { Background } from '../world/Background';
 import { settings } from '../util/settings';
 import { loadBest, saveBest } from '../util/time';
 
@@ -22,6 +23,7 @@ export class GameScene extends Phaser.Scene {
   private elapsedMs = 0;
   private deaths = 0;
   private hud!: Hud;
+  private background!: Background;
   private restartKey!: Phaser.Input.Keyboard.Key;
   private pauseKey!: Phaser.Input.Keyboard.Key;
 
@@ -42,7 +44,7 @@ export class GameScene extends Phaser.Scene {
     const worldH = rows.length * TILE;
     const at = (c: number, r: number) => rows[r]?.[c] ?? '#';
 
-    this.drawBackground(worldH);
+    this.background = new Background(this, worldH);
 
     // --- Tilemap: turn the text grid into a 2D array of tile indexes ---
     const data = rows.map((row) => [...row].map((ch) => (ch === '#' ? ROCK : ch === '=' ? LEDGE : -1)));
@@ -145,6 +147,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    this.background.update(delta);
     // These work at any time, including on the win screen.
     if (Phaser.Input.Keyboard.JustDown(this.restartKey)) return void this.scene.restart();
     if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
@@ -216,21 +219,5 @@ export class GameScene extends Phaser.Scene {
     g.fillRect(x - 36, floorY - 70, 72, 6); // lower beam (nuki)
     g.fillStyle(0x1b1b26);
     g.fillRect(x - 44, floorY - 95, 88, 3);
-  }
-
-  private drawBackground(worldH: number): void {
-    this.add.circle(760, 110, 46, 0xf2e6c4).setScrollFactor(0); // moon stays put, behind mountains
-    // Far mountains move slower than the camera (scrollFactor < 1) = parallax depth.
-    // With scrollFactor f, an object appears at (y - f * cameraScrollY) on screen,
-    // so we place the mountain base where it lines up with the screen bottom at the start.
-    const f = 0.25;
-    const viewH = this.scale.height;
-    const base = viewH + f * (worldH - viewH);
-    const g = this.add.graphics().setScrollFactor(f);
-    g.fillStyle(0x2a2a3d);
-    for (let i = 0; i < 6; i++) {
-      const x = i * 260 - 100;
-      g.fillTriangle(x, base, x + 200, base - 300 - (i % 3) * 90, x + 400, base);
-    }
   }
 }

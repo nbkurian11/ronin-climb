@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
-import { TILE } from '../levels/level1';
+import { createBackgroundArt } from '../art/background';
+import { makeArt } from '../art/pixel';
+import { createRoninArt } from '../art/ronin';
 import { createPixelFont, FONT_VARIANTS } from '../ui/font';
 
-// Draws all the placeholder art once, as textures, using the plain HTML canvas API.
+// Draws all the art once, as textures (see src/art/ for most of it).
 // Doing it here (not in GameScene) means restarting the level doesn't redraw them.
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -12,56 +14,19 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     for (const [color, size] of FONT_VARIANTS) createPixelFont(this, color, size);
 
-    // Tileset: frame 0 = rock, frame 1 = wooden ledge.
-    this.makeTexture('tiles', TILE * 2, TILE, (c) => {
-      c.fillStyle = '#3b3f52';
-      c.fillRect(0, 0, TILE, TILE);
-      c.fillStyle = '#525873';
-      c.fillRect(0, 0, TILE, 4);
-      c.fillStyle = '#2e3142';
-      c.fillRect(6, 14, 8, 2);
-      c.fillRect(18, 24, 9, 2);
-      c.fillStyle = '#8a5a2b';
-      c.fillRect(TILE, 0, TILE, 10);
-      c.fillStyle = '#5e3c1c';
-      c.fillRect(TILE, 8, TILE, 2);
-      c.fillRect(TILE + 4, 10, 3, 8);
-      c.fillRect(TILE + 25, 10, 3, 8);
-    });
+    createBackgroundArt(this);
+    createRoninArt(this);
 
-    // Ronin: straw hat + dark robe. Drawn facing right; flipX mirrors it.
-    this.makeTexture('ronin', 28, 40, (c) => {
-      c.fillStyle = '#2b3a67';
-      c.fillRect(7, 12, 14, 28);
-      c.fillStyle = '#e8e4d8';
-      c.fillRect(7, 24, 14, 3); // sash
-      c.fillStyle = '#f0c9a0';
-      c.fillRect(9, 11, 10, 5); // face
-      c.fillStyle = '#111';
-      c.fillRect(16, 12, 2, 2); // eye shows facing
-      c.fillStyle = '#d8b878';
-      c.beginPath();
-      c.moveTo(0, 12);
-      c.lineTo(28, 12);
-      c.lineTo(14, 1);
-      c.closePath();
-      c.fill(); // hat
-      c.fillStyle = '#6b4a2a';
-      c.fillRect(2, 26, 6, 3); // sword hilt at the hip
-    });
-
-    // Sword slash: a white crescent, drawn facing right.
-    this.makeTexture('slash', 56, 48, (c) => {
-      c.strokeStyle = '#ffffff';
-      c.lineWidth = 6;
-      c.beginPath();
-      c.arc(6, 24, 40, -1.05, 1.05);
-      c.stroke();
-      c.globalAlpha = 0.5;
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(2, 24, 34, -0.9, 0.9);
-      c.stroke();
+    // Tileset (16 x 16 art pixels per tile): frame 0 = rock, frame 1 = wooden ledge.
+    // Terrain always has a light top edge so you can see where to land.
+    makeArt(this, 'tiles', 32, 16, (a) => {
+      a.rect(0, 0, 16, 16, 'stone');
+      a.rect(0, 0, 16, 1, 'stoneLight');
+      for (const [x, y] of [[3, 5], [10, 8], [6, 12], [13, 3], [1, 10]]) a.dot(x, y, 'stoneLight');
+      a.rect(16, 0, 16, 1, 'tan'); // ledge top
+      a.rect(16, 1, 16, 3, 'wood');
+      a.rect(18, 4, 2, 4, 'wood'); // brackets underneath
+      a.rect(28, 4, 2, 4, 'wood');
     });
 
     // Oni: red demon block with horns.
@@ -109,10 +74,5 @@ export class BootScene extends Phaser.Scene {
     const tex = this.textures.createCanvas(key, w, h)!;
     draw(tex.getContext());
     tex.refresh();
-    // Split the image into TILE-wide frames so tilemaps/sprites can pick one.
-    if (key === 'tiles') {
-      tex.add(0, 0, 0, 0, TILE, TILE);
-      tex.add(1, 0, TILE, 0, TILE, TILE);
-    }
   }
 }

@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
-import { PALETTE } from '../config/palette';
 import { pixelText } from '../ui/font';
 import { MenuList } from '../ui/MenuList';
 import { panel } from '../ui/panel';
 import { settings } from '../util/settings';
 import { formatTime, loadBest } from '../util/time';
+import { Background } from '../world/Background';
 
 export class MenuScene extends Phaser.Scene {
+  private background!: Background;
+
   constructor() {
     super('Menu');
   }
@@ -14,7 +16,7 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     const { width: W, height: H } = this.scale;
     const cx = W / 2;
-    this.cameras.main.setBackgroundColor(PALETTE.night);
+    this.background = new Background(this); // static: the moonlit field
 
     pixelText(this, cx, 56, 'RONIN CLIMB', 'moon', 3).setOrigin(0.5, 0);
     pixelText(this, cx, 116, 'Cut through the oni. Reach the shrine.', 'stoneLight').setOrigin(0.5, 0);
@@ -46,5 +48,9 @@ export class MenuScene extends Phaser.Scene {
     const best = loadBest();
     if (best !== null) pixelText(this, cx, H - 64, `Best ${formatTime(best)}`, 'gold').setOrigin(0.5, 0);
     pixelText(this, cx, H - 36, 'Up/Down to choose, Enter to select', 'stoneLight').setOrigin(0.5, 0);
+  }
+
+  update(_time: number, delta: number): void {
+    this.background.update(delta); // clouds drift
   }
 }
