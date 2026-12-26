@@ -91,7 +91,7 @@ const NEAR_HIP = 13; // x of the near leg's hip (the side facing forward)
 const FAR_HIP = 10;
 const BODY_ROWS = 15; // rows 0-14 are the upper body
 const HAND: Spot = [16, 9]; // where the blade starts
-const FIRST_BLADE_COL = 17; // in the resting picture, everything from here right is katana
+const FIRST_BLADE_COL = 17; // in the resting picture, the katana starts here
 
 const emptyGrid = () => Array.from({ length: RONIN_H }, () => Array<string>(RONIN_W).fill('.'));
 const toRows = (grid: string[][]) => grid.map((r) => r.join(''));
@@ -109,7 +109,8 @@ function drawFrame({ bob, near, far, blade }: Frame): string[] {
 
   RONIN.slice(0, BODY_ROWS).forEach((row, y) =>
     [...row].forEach((ch, x) => {
-      const isBlade = x >= FIRST_BLADE_COL && y !== 3; // row 3 is the hat brim
+      // The hat reaches these columns too, but it's never moon or stoneLight. Row 7 is the sword guard.
+      const isBlade = x >= FIRST_BLADE_COL && (ch === 'm' || ch === 's' || y === 7);
       if (ch !== '.' && !(blade && isBlade)) put(x, y + bob, ch);
     }),
   );
