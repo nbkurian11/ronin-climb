@@ -8,12 +8,13 @@ export class Oni extends Phaser.Physics.Arcade.Sprite {
   alive = true;
 
   constructor(scene: Phaser.Scene, x: number, y: number, private minX: number, private maxX: number) {
-    super(scene, x, y, 'oni');
+    super(scene, x, y, 'oni-0');
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.body.setAllowGravity(false).setImmovable(true);
     this.body.setSize(22, 22).setOffset(3, 6);
     this.setVelocityX(TUNING.oniSpeed);
+    this.anims.play('oni-walk');
   }
 
   update(): void {

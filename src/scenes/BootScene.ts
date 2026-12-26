@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createBackgroundArt } from '../art/background';
+import { createOniArt } from '../art/oni';
 import { makeArt } from '../art/pixel';
 import { createRoninArt } from '../art/ronin';
 import { createPixelFont, FONT_VARIANTS } from '../ui/font';
@@ -16,6 +17,7 @@ export class BootScene extends Phaser.Scene {
 
     createBackgroundArt(this);
     createRoninArt(this);
+    createOniArt(this);
 
     // Tileset (16 x 16 art pixels per tile): frame 0 = rock, frame 1 = wooden ledge.
     // Terrain always has a light top edge so you can see where to land.
@@ -27,22 +29,6 @@ export class BootScene extends Phaser.Scene {
       a.rect(16, 1, 16, 3, 'wood');
       a.rect(18, 4, 2, 4, 'wood'); // brackets underneath
       a.rect(28, 4, 2, 4, 'wood');
-    });
-
-    // Oni: red demon block with horns.
-    this.makeTexture('oni', 28, 28, (c) => {
-      c.fillStyle = '#b83232';
-      c.fillRect(2, 6, 24, 22);
-      c.fillStyle = '#f3ead3';
-      c.beginPath();
-      c.moveTo(3, 7); c.lineTo(7, 0); c.lineTo(10, 7);
-      c.moveTo(18, 7); c.lineTo(21, 0); c.lineTo(25, 7);
-      c.fill();
-      c.fillStyle = '#ffd23f';
-      c.fillRect(7, 12, 4, 4);
-      c.fillRect(17, 12, 4, 4);
-      c.fillStyle = '#3a0d0d';
-      c.fillRect(8, 21, 12, 3);
     });
 
     // Checkpoint stone lantern, unlit and lit.

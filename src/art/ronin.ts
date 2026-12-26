@@ -37,64 +37,144 @@ const RONIN = [
 
 const KEY = { g: 'gold', t: 'tan', k: 'ink', m: 'moon', s: 'stoneLight', S: 'stone', w: 'wood' } as const;
 
+/**
+ * Everything the ronin can be doing. The player, the ghost and the online rival all
+ * draw themselves from a pose name, so a recording only has to store the name.
+ */
+export const POSES = ['idle', 'run', 'jump', 'fall', 'land', 'slash', 'dead'] as const;
+export type Pose = (typeof POSES)[number];
+
+/** Show a pose. Calling it every frame is fine: an animation already playing carries on. */
+export function playPose(sprite: Phaser.GameObjects.Sprite, pose: Pose, speed = 1): void {
+  sprite.anims.play(`ronin-${pose}`, true);
+  sprite.anims.timeScale = speed;
+}
+
 // ---------------------------------------------------------------------------
-// RUN CYCLE: 4 frames. The upper body (hat to hakama, rows 0-14) is reused from
-// the idle pose; only the legs are drawn per frame, plus a 1-pixel bob.
-//   frame 0: contact  - near leg forward, far leg back, body down 1
-//   frame 1: passing  - near leg planted under the body, far foot kicked up behind
-//   frame 2: contact  - legs swapped
-//   frame 3: passing  - legs swapped
-// The near leg uses stoneLight and the far leg stone, so you can tell them apart.
+// FRAMES. The upper body (hat to hakama, rows 0-14) is reused from the idle picture.
+// Each frame only says how far the body dips, where the feet are and where the blade points.
 // Every frame is the same 25x20 size, so the hitbox (offset 18, 14x36) never moves.
+// The near leg uses stoneLight and the far leg stone, so you can tell them apart.
 // ---------------------------------------------------------------------------
-type Foot = [x: number, y: number];
-const RUN: { bob: number; near: Foot; far: Foot }[] = [
-  { bob: 1, near: [15, 19], far: [7, 19] },
-  { bob: 0, near: [12, 19], far: [8, 17] },
-  { bob: 1, near: [7, 19], far: [15, 19] },
-  { bob: 0, near: [8, 17], far: [12, 19] },
-];
+type Spot = [x: number, y: number];
+interface Frame {
+  bob: number; // how many pixels the upper body dips
+  near: Spot; // feet (left pixel of the sandal)
+  far: Spot;
+  blade?: Spot; // blade tip; leave out to keep the resting katana
+}
+
+const FRAMES: Partial<Record<Pose, { fps: number; loop?: boolean; frames: Frame[] }>> = {
+  run: {
+    fps: 12,
+    loop: true,
+    frames: [
+      { bob: 1, near: [15, 19], far: [7, 19] }, // contact: near leg forward
+      { bob: 0, near: [12, 19], far: [8, 17] }, // passing: far foot kicked up behind
+      { bob: 1, near: [7, 19], far: [15, 19] }, // legs swapped
+      { bob: 0, near: [8, 17], far: [12, 19] },
+    ],
+  },
+  jump: { fps: 1, frames: [{ bob: 0, near: [14, 17], far: [8, 18] }] }, // front knee up
+  fall: { fps: 1, frames: [{ bob: 0, near: [15, 18], far: [7, 18] }] }, // legs apart
+  land: { fps: 1, frames: [{ bob: 3, near: [14, 19], far: [8, 19] }] }, // crouch
+  slash: {
+    fps: 17,
+    frames: [
+      { bob: 0, near: [15, 19], far: [7, 19], blade: [17, 0] }, // blade up
+      { bob: 1, near: [15, 19], far: [7, 19], blade: [24, 8] }, // straight ahead
+      { bob: 1, near: [15, 19], far: [7, 19], blade: [22, 16] }, // follow through
+    ],
+  },
+};
 const NEAR_HIP = 13; // x of the near leg's hip (the side facing forward)
 const FAR_HIP = 10;
+const BODY_ROWS = 15; // rows 0-14 are the upper body
+const HAND: Spot = [16, 9]; // where the blade starts
+const FIRST_BLADE_COL = 17; // in the resting picture, everything from here right is katana
 
-function runFrame(f: number): string[] {
-  const { bob, near, far } = RUN[f];
-  const grid = Array.from({ length: RONIN_H }, () => Array<string>(RONIN_W).fill('.'));
-  RONIN.slice(0, 15).forEach((row, y) =>
+const emptyGrid = () => Array.from({ length: RONIN_H }, () => Array<string>(RONIN_W).fill('.'));
+const toRows = (grid: string[][]) => grid.map((r) => r.join(''));
+
+function drawFrame({ bob, near, far, blade }: Frame): string[] {
+  const grid = emptyGrid();
+  const put = (x: number, y: number, ch: string) => {
+    if (y >= 0 && y < RONIN_H && x >= 0 && x < RONIN_W) grid[y][x] = ch;
+  };
+  const line = ([x0, y0]: Spot, [x1, y1]: Spot, plot: (x: number, y: number) => void) => {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= steps; i++)
+      plot(Math.round(x0 + ((x1 - x0) * i) / steps), Math.round(y0 + ((y1 - y0) * i) / steps));
+  };
+
+  RONIN.slice(0, BODY_ROWS).forEach((row, y) =>
     [...row].forEach((ch, x) => {
-      if (ch !== '.' && y + bob < RONIN_H) grid[y + bob][x] = ch;
+      const isBlade = x >= FIRST_BLADE_COL && y !== 3; // row 3 is the hat brim
+      if (ch !== '.' && !(blade && isBlade)) put(x, y + bob, ch);
     }),
   );
-  const hipY = 15 + bob;
-  const leg = (hipX: number, [fx, fy]: Foot, color: string) => {
-    const steps = Math.max(Math.abs(fx - hipX), Math.abs(fy - hipY), 1);
-    for (let i = 0; i <= steps; i++) {
-      const x = Math.round(hipX + ((fx - hipX) * i) / steps);
-      const y = Math.round(hipY + ((fy - hipY) * i) / steps);
-      grid[y][x] = color; // legs are 2 pixels wide
-      grid[y][x + 1] = color;
-    }
-    grid[fy][fx] = 'w'; // sandal
-    grid[fy][fx + 1] = 'w';
+
+  const leg = (hipX: number, foot: Spot, color: string) => {
+    line([hipX, BODY_ROWS + bob], foot, (x, y) => {
+      put(x, y, color); // legs are 2 pixels wide
+      put(x + 1, y, color);
+    });
+    put(foot[0], foot[1], 'w'); // sandal
+    put(foot[0] + 1, foot[1], 'w');
   };
   leg(FAR_HIP, far, 'S'); // far leg first, so the near leg draws over it
   leg(NEAR_HIP, near, 's');
-  return grid.map((r) => r.join(''));
+
+  if (blade) {
+    line([HAND[0], HAND[1] + bob], blade, (x, y) => put(x, y, 'm'));
+    put(HAND[0], HAND[1] + bob, 'g');
+  }
+  return toRows(grid);
+}
+
+/** Second idle frame: the upper body sinks one pixel over still feet, like a slow breath. */
+function breatheOut(): string[] {
+  const rows = [...RONIN];
+  for (let y = BODY_ROWS; y > 0; y--) rows[y] = RONIN[y - 1];
+  rows[0] = '.'.repeat(RONIN_W);
+  return rows;
+}
+
+/** The body without hat or sword, turned a quarter so he lies on his back. */
+function lyingDown(): string[] {
+  const grid = emptyGrid();
+  for (let y = 4; y < RONIN_H; y++)
+    for (let x = 9; x <= 15; x++) if (RONIN[y][x] !== '.') grid[RONIN_H - 1 - (15 - x)][y] = RONIN[y][x];
+  return toRows(grid);
 }
 
 export function createRoninArt(scene: Phaser.Scene): void {
-  makeArt(scene, 'ronin', RONIN_W, RONIN_H, (a) => a.rows(RONIN, KEY, { outline: 'ink' }));
-
   // One texture per frame (not one sheet): each frame's outline stays inside its own canvas.
-  RUN.forEach((_, i) =>
-    makeArt(scene, `ronin-run-${i}`, RONIN_W, RONIN_H, (a) => a.rows(runFrame(i), KEY, { outline: 'ink' })),
+  const addPose = (pose: Pose, fps: number, loop: boolean, frames: string[][]) => {
+    frames.forEach((rows, i) =>
+      makeArt(scene, `ronin-${pose}-${i}`, RONIN_W, RONIN_H, (a) => a.rows(rows, KEY, { outline: 'ink' })),
+    );
+    scene.anims.create({
+      key: `ronin-${pose}`,
+      frames: frames.map((_, i) => ({ key: `ronin-${pose}-${i}` })),
+      frameRate: fps,
+      repeat: loop ? -1 : 0,
+    });
+  };
+
+  makeArt(scene, 'ronin', RONIN_W, RONIN_H, (a) => a.rows(RONIN, KEY, { outline: 'ink' }));
+  addPose('idle', 2, true, [RONIN, breatheOut()]);
+  for (const pose of POSES) {
+    const def = FRAMES[pose];
+    if (def) addPose(pose, def.fps, def.loop ?? false, def.frames.map(drawFrame));
+  }
+  const kneel = drawFrame({ bob: 4, near: [14, 19], far: [8, 19], blade: [23, 17] });
+  addPose('dead', 8, false, [kneel, lyingDown()]);
+
+  // The hat on its own: it flies off when he dies.
+  makeArt(scene, 'ronin-hat', 16, 6, (a) =>
+    a.rows(RONIN.slice(0, 4).map((r) => r.slice(6, 20).replace(/[ms]/g, '.')), KEY, { x: 1, y: 1, outline: 'ink' }),
   );
-  scene.anims.create({
-    key: 'ronin-run',
-    frames: RUN.map((_, i) => ({ key: `ronin-run-${i}` })),
-    frameRate: 12,
-    repeat: -1,
-  });
 
   // Sword slash: a pixel crescent, thick in the middle and thin at the tips.
   makeArt(scene, 'slash', 28, 24, (a) => {
