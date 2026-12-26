@@ -86,6 +86,28 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     const hb = this.slashHitbox;
     this.slashFx.setPosition(hb.centerX, hb.centerY);
+
+    this.animate(dir);
+  }
+
+  /**
+   * Pick the animation for the current state. This only changes the PICTURE:
+   * every frame is the same size and the physics body is never touched here.
+   */
+  private animate(dir: number): void {
+    const speed = Math.abs(this.body.velocity.x);
+    if (this.onGround && dir !== 0 && speed > 10) {
+      this.anims.play('ronin-run', true); // true = don't restart if already playing
+      // Legs move slower while you're still speeding up, so feet don't look like they slide.
+      this.anims.timeScale = Phaser.Math.Clamp(speed / TUNING.runSpeed, 0.5, 1);
+    } else {
+      this.showIdle();
+    }
+  }
+
+  private showIdle(): void {
+    this.anims.stop();
+    if (this.texture.key !== 'ronin') this.setTexture('ronin');
   }
 
   die(): void {
@@ -93,6 +115,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.stop();
     this.body.enable = false;
     this.slashFx.setVisible(false);
+    this.showIdle();
     this.setTint(0xff4444);
     this.scene.tweens.add({ targets: this, alpha: 0, duration: TUNING.respawnDelayMs * 0.8 });
   }

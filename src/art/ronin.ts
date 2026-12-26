@@ -35,10 +35,66 @@ const RONIN = [
   '.........www..www........',
 ];
 
-export function createRoninArt(scene: Phaser.Scene): void {
-  makeArt(scene, 'ronin', RONIN_W, RONIN_H, (a) =>
-    a.rows(RONIN, { g: 'gold', t: 'tan', k: 'ink', m: 'moon', s: 'stoneLight', w: 'wood' }, { outline: 'ink' }),
+const KEY = { g: 'gold', t: 'tan', k: 'ink', m: 'moon', s: 'stoneLight', S: 'stone', w: 'wood' } as const;
+
+// ---------------------------------------------------------------------------
+// RUN CYCLE: 4 frames. The upper body (hat to hakama, rows 0-14) is reused from
+// the idle pose; only the legs are drawn per frame, plus a 1-pixel bob.
+//   frame 0: contact  - near leg forward, far leg back, body down 1
+//   frame 1: passing  - near leg planted under the body, far foot kicked up behind
+//   frame 2: contact  - legs swapped
+//   frame 3: passing  - legs swapped
+// The near leg uses stoneLight and the far leg stone, so you can tell them apart.
+// Every frame is the same 25x20 size, so the hitbox (offset 18, 14x36) never moves.
+// ---------------------------------------------------------------------------
+type Foot = [x: number, y: number];
+const RUN: { bob: number; near: Foot; far: Foot }[] = [
+  { bob: 1, near: [15, 19], far: [7, 19] },
+  { bob: 0, near: [12, 19], far: [8, 17] },
+  { bob: 1, near: [7, 19], far: [15, 19] },
+  { bob: 0, near: [8, 17], far: [12, 19] },
+];
+const NEAR_HIP = 13; // x of the near leg's hip (the side facing forward)
+const FAR_HIP = 10;
+
+function runFrame(f: number): string[] {
+  const { bob, near, far } = RUN[f];
+  const grid = Array.from({ length: RONIN_H }, () => Array<string>(RONIN_W).fill('.'));
+  RONIN.slice(0, 15).forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch !== '.' && y + bob < RONIN_H) grid[y + bob][x] = ch;
+    }),
   );
+  const hipY = 15 + bob;
+  const leg = (hipX: number, [fx, fy]: Foot, color: string) => {
+    const steps = Math.max(Math.abs(fx - hipX), Math.abs(fy - hipY), 1);
+    for (let i = 0; i <= steps; i++) {
+      const x = Math.round(hipX + ((fx - hipX) * i) / steps);
+      const y = Math.round(hipY + ((fy - hipY) * i) / steps);
+      grid[y][x] = color; // legs are 2 pixels wide
+      grid[y][x + 1] = color;
+    }
+    grid[fy][fx] = 'w'; // sandal
+    grid[fy][fx + 1] = 'w';
+  };
+  leg(FAR_HIP, far, 'S'); // far leg first, so the near leg draws over it
+  leg(NEAR_HIP, near, 's');
+  return grid.map((r) => r.join(''));
+}
+
+export function createRoninArt(scene: Phaser.Scene): void {
+  makeArt(scene, 'ronin', RONIN_W, RONIN_H, (a) => a.rows(RONIN, KEY, { outline: 'ink' }));
+
+  // One texture per frame (not one sheet): each frame's outline stays inside its own canvas.
+  RUN.forEach((_, i) =>
+    makeArt(scene, `ronin-run-${i}`, RONIN_W, RONIN_H, (a) => a.rows(runFrame(i), KEY, { outline: 'ink' })),
+  );
+  scene.anims.create({
+    key: 'ronin-run',
+    frames: RUN.map((_, i) => ({ key: `ronin-run-${i}` })),
+    frameRate: 12,
+    repeat: -1,
+  });
 
   // Sword slash: a pixel crescent, thick in the middle and thin at the tips.
   makeArt(scene, 'slash', 28, 24, (a) => {
