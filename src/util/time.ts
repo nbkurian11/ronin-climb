@@ -1,3 +1,5 @@
+import { LEVEL_VERSION } from '../levels/level1';
+
 /** 83456 ms -> "1:23.45" */
 export function formatTime(ms: number): string {
   const totalCs = Math.floor(ms / 10); // centiseconds
@@ -9,7 +11,7 @@ export function formatTime(ms: number): string {
 
 // Best time lives in the browser's localStorage. It can be unavailable
 // (private windows, blocked storage), so every access is wrapped in try/catch.
-const BEST_KEY = 'ronin-climb:best-ms';
+const BEST_KEY = `ronin-climb:best-ms:v${LEVEL_VERSION}`;
 
 export function loadBest(): number | null {
   try {
