@@ -1,4 +1,9 @@
 import Phaser from 'phaser';
+import { PALETTE } from '../config/palette';
+import { pixelText } from '../ui/font';
+import { MenuList } from '../ui/MenuList';
+import { panel } from '../ui/panel';
+import { settings } from '../util/settings';
 import { formatTime, loadBest } from '../util/time';
 
 export class MenuScene extends Phaser.Scene {
@@ -7,33 +12,39 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
-    const cx = this.scale.width / 2;
+    const { width: W, height: H } = this.scale;
+    const cx = W / 2;
+    this.cameras.main.setBackgroundColor(PALETTE.night);
 
-    this.add.circle(760, 110, 46, 0xf2e6c4);
-    this.add.text(cx, 130, 'RONIN CLIMB', { fontSize: '64px', color: '#f3ead3', fontStyle: 'bold' }).setOrigin(0.5);
-    this.add.text(cx, 190, 'Cut through the oni. Reach the shrine.', { fontSize: '20px', color: '#b9b4a6' }).setOrigin(0.5);
-    this.add.image(cx, 270, 'ronin').setScale(2);
+    pixelText(this, cx, 56, 'RONIN CLIMB', 'moon', 3).setOrigin(0.5, 0);
+    pixelText(this, cx, 116, 'Cut through the oni. Reach the shrine.', 'stoneLight').setOrigin(0.5, 0);
+    this.add.image(cx, 176, 'ronin');
 
-    const controls = [
-      'Move      ←  →   or   A  D',
-      'Jump      Space / W / ↑   (hold to jump higher)',
-      'Slash     J  or  X',
-      'Restart   R          Menu   Esc',
+    // Controls card
+    const cw = 420;
+    const ch = 118;
+    const cxL = cx - cw / 2;
+    const cy = 216;
+    panel(this, cxL, cy, cw, ch);
+    const rows: [string, string][] = [
+      ['Move', '< > or A D'],
+      ['Jump', 'Space W |  hold: higher'],
+      ['Slash', 'J or X'],
+      ['Pause', 'Esc        Restart  R'],
     ];
-    this.add
-      .text(cx, 370, controls.join('\n'), { fontSize: '18px', color: '#d8d4c8', fontFamily: 'monospace', lineSpacing: 8 })
-      .setOrigin(0.5);
+    rows.forEach(([k, v], i) => {
+      pixelText(this, cxL + 20, cy + 16 + i * 24, k, 'gold');
+      pixelText(this, cxL + 104, cy + 16 + i * 24, v);
+    });
+
+    // Options
+    new MenuList(this, cx - 56, 360, [
+      { label: () => 'Start', action: () => this.scene.start('Game') },
+      { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggleShake() },
+    ]);
 
     const best = loadBest();
-    if (best !== null) {
-      this.add.text(cx, 448, `Best  ${formatTime(best)}`, { fontSize: '20px', color: '#ffcc55' }).setOrigin(0.5);
-    }
-
-    const prompt = this.add.text(cx, 495, 'Press ENTER or SPACE to start', { fontSize: '24px', color: '#ffffff' }).setOrigin(0.5);
-    this.tweens.add({ targets: prompt, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
-
-    const start = () => this.scene.start('Game');
-    this.input.keyboard!.once('keydown-ENTER', start);
-    this.input.keyboard!.once('keydown-SPACE', start);
+    if (best !== null) pixelText(this, cx, H - 64, `Best ${formatTime(best)}`, 'gold').setOrigin(0.5, 0);
+    pixelText(this, cx, H - 36, 'Up/Down to choose, Enter to select', 'stoneLight').setOrigin(0.5, 0);
   }
 }

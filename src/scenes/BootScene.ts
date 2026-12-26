@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { TILE } from '../levels/level1';
+import { createPixelFont, FONT_VARIANTS } from '../ui/font';
 
 // Draws all the placeholder art once, as textures, using the plain HTML canvas API.
 // Doing it here (not in GameScene) means restarting the level doesn't redraw them.
@@ -9,6 +10,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    for (const [color, size] of FONT_VARIANTS) createPixelFont(this, color, size);
+
     // Tileset: frame 0 = rock, frame 1 = wooden ledge.
     this.makeTexture('tiles', TILE * 2, TILE, (c) => {
       c.fillStyle = '#3b3f52';
