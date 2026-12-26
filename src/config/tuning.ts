@@ -6,16 +6,21 @@ export const TUNING = {
   // World
   gravity: 1800, // downward pull. Higher = snappier, heavier jumps.
 
-  // Running (used in Step 1)
+  // Running
   runSpeed: 320, // top horizontal speed
   groundAccel: 3000, // how fast you reach top speed on the ground
   groundDecel: 3500, // how fast you stop when you let go
   airAccel: 2000, // steering strength while airborne
 
-  // Jumping (used in Step 1)
+  // Jumping
+  // Max jump height ≈ jumpVelocity² / (2 * gravity) = 650² / 3600 ≈ 117px ≈ 3.6 tiles.
+  // The level assumes you can rise 3 tiles, so keep this above ~100px.
   jumpVelocity: 650, // initial upward speed when you press jump
   jumpCutMultiplier: 0.45, // releasing jump early multiplies upward speed by this
   maxFallSpeed: 900, // terminal velocity
   coyoteTimeMs: 90, // grace period to jump after walking off a ledge
   jumpBufferMs: 110, // pressing jump this early before landing still counts
+
+  // Camera
+  cameraLerp: 0.15, // 0..1, how quickly the camera catches up (1 = locked on)
 } as const;
