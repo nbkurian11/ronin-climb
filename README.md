@@ -1,6 +1,6 @@
 # Ronin Climb
 
-A small hand-coded platformer. Cut through the oni, dodge the spikes, and climb to the shrine as fast as you can.
+A small platformer. Cut through the oni, dodge the spikes, and climb to the shrine as fast as you can.
 
 **Play it: https://nbkurian11.github.io/ronin-climb/** (needs a keyboard)
 
@@ -21,7 +21,9 @@ Lanterns are checkpoints. The timer keeps running when you die, some routes are 
 
 ## How it's built
 
-[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the main decisions and why I made them.
+I built this game with [Claude Code](https://claude.com/claude-code).
+
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the main decisions and the reasons for them.
 
 ## Run it on your computer
 

@@ -1,6 +1,8 @@
 # How it works
 
-Notes on the big decisions: what I chose, what else I considered, and why.
+> Claude Code wrote these notes, and most of the code they describe. I'm reviewing them as I study the project.
+
+Notes on the big decisions: what was chosen, what else was considered, and why.
 Each stage of the project adds a section.
 
 ## Where things are
@@ -28,7 +30,7 @@ Each stage of the project adds a section.
 
 - **Chose:** all art is painted at startup with the browser's canvas API: gradients, curves and soft light. The game is drawn at 1920 x 1080 but laid out in 960 x 540 units, so positions and speeds stay simple.
 - **Considered:** pixel art, which the game used first, and downloaded sprite packs.
-- **Why:** I wanted a richer look than pixels, and painting in code means no licenses and tiny downloads. The cost is about four times as many pixels to draw as before.
+- **Why:** it looks richer than pixels, and painting in code means no licenses and tiny downloads. The cost is about four times as many pixels to draw as before.
 
 ### The ronin is a puppet
 
@@ -132,13 +134,13 @@ the other player (network, stage 3) ------------/
 ### Keep snapshot times on a fixed grid
 
 - **Chose:** the recorder aims for every multiple of 50 ms.
-- **Considered:** waiting 50 ms after the last snapshot, which was my first version.
+- **Considered:** waiting 50 ms after the last snapshot, which was the first version.
 - **Why:** snapshots can only happen on a frame, so each one is a little late. The first version added up that lateness and got 15 a second at 60 fps. A stricter test now checks for 20.
 
 ### The ghost is the fastest run recorded, not the best time
 
 - **Chose:** a finished run is saved if it beats the saved run, or if there isn't one yet.
-- **Considered:** saving only when you set a new best time, which was my first version.
+- **Considered:** saving only when you set a new best time, which was the first version.
 - **Why:** players with a best time from before ghosts existed finished runs and never saw a ghost. A real player ran into this, not a test.
 
 ### Don't trust saved data
@@ -150,5 +152,5 @@ the other player (network, stage 3) ------------/
 ### Tests decide whether the game is published
 
 - **Chose:** every push runs the tests and the build. Publishing waits for both, and only happens on `main`.
-- **Considered:** running tests only on my computer.
+- **Considered:** running tests only on one computer.
 - **Why:** it's easy to forget. This way a broken version can't replace the live game.
