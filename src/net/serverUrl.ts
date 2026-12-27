@@ -1,7 +1,7 @@
 /**
  * Where the race server is, or undefined if there isn't one, which hides racing completely.
- * On your own computer it's the server from `npm run server`. The published game will get
- * its address from VITE_RACE_SERVER when hosting is set up.
+ * On your own computer it's the server from `npm run server`. The published game gets
+ * its address from VITE_RACE_SERVER, which is set in .github/workflows/deploy.yml.
  */
 export function raceServerUrl(): string | undefined {
   if (location.hostname === 'localhost') {

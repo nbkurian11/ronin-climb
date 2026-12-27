@@ -172,7 +172,7 @@ the other player (network) --------> LiveSource -/
 ```
 player A's game  --position, 20 times a second-->  server  -->  player B's game
 (own physics,                                (checks it,        (draws A as a
- own oni)                                     passes it on)      see-through ronin)
+ own oni)                                     passes it on)      second ronin)
 ```
 
 ### Each player runs their own game
@@ -235,6 +235,13 @@ At 250 ms the friend is more than half a second behind, so someone who looks lev
 - **Why:** most drops are short. The race timer never stops, so dropping out can't be used as a pause.
 - **Measured:** after a clean drop, the player was back within about a second of the network returning. If the connection goes silent without closing, it took 4 to 5 seconds to notice.
 - **Weak spot:** refreshing puts you back at the start of the level, because the server doesn't store checkpoints.
+
+### The game and the race server live in different places
+
+- **Chose:** GitHub Pages serves the game, and a free Render service runs the race server. The published game gets the server's address when it's built. The server has a list of the websites that may connect.
+- **Considered:** putting both on Render.
+- **Why:** GitHub Pages can only serve files, so it can't run a server. Keeping the game there means it loads at once and works alone, even when the race server is asleep or down.
+- **Weak spot:** a restart of the free server ends every race in progress.
 
 ### Wait for a sleeping server
 
