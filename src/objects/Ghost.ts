@@ -24,6 +24,9 @@ export class Ghost extends Phaser.GameObjects.Sprite {
     this.label = text(scene, 0, 0, name).setOrigin(0.5, 1).setScale(0.75).setDepth(3).setAlpha(0.8).setVisible(false);
   }
 
+  /** Set when a panel is open: its right edge on screen. The label moves aside instead of going under it. */
+  panelRight: number | undefined;
+
   /** Change the name above it, and fade it when that player isn't there. */
   describe(name: string, away: boolean): void {
     this.label.setText(name);
@@ -37,6 +40,11 @@ export class Ghost extends Phaser.GameObjects.Sprite {
     if (!now) return;
     this.setPosition(now.x, now.y).setFlipX(now.facing === -1);
     this.label.setPosition(now.x, now.y - 26);
+    if (this.panelRight !== undefined) {
+      const edge = this.scene.cameras.main.scrollX + this.panelRight;
+      const half = this.label.displayWidth / 2;
+      if (Math.abs(now.x - edge) < half + 8) this.label.x = edge + half + 8;
+    }
     playPose(this, now.pose);
   }
 }
