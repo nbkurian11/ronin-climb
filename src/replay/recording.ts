@@ -1,4 +1,4 @@
-import { POSES, sampleAt, type Snapshot, type SnapshotSource } from './snapshot';
+import { POSES, sampleAt, type Snapshot, type SnapshotSource } from '../../shared/snapshot';
 
 /** Time between snapshots: 20 a second. Online racing sends at the same rate. */
 export const SNAPSHOT_EVERY_MS = 50;

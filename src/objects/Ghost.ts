@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { fit } from '../art/paint';
 import { playPose } from '../art/ronin';
 import { text } from '../ui/text';
-import type { SnapshotSource } from '../replay/snapshot';
+import type { SnapshotSource } from '../../shared/snapshot';
 
 /**
  * A see-through ronin that shows someone else's run. It has no physics, so it can't touch

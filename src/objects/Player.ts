@@ -3,7 +3,7 @@ import { fit } from '../art/paint';
 import { playPose, RONIN_BODY } from '../art/ronin';
 import { RES } from '../config/view';
 import { TUNING } from '../config/tuning';
-import type { Pose } from '../replay/snapshot';
+import type { Pose } from '../../shared/snapshot';
 import type { Controls } from '../input/controls';
 
 /** Things the player announces with emit(). The scene decides which sounds and particles go with them. */

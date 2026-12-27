@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { POSES, type Pose } from '../replay/snapshot';
+import { POSES, type Pose } from '../../shared/snapshot';
 import { css, type ColorName } from '../config/palette';
 import { haloed, joint, limb, paint, polygon, shape, vertical, type Ctx, type Pt } from './paint';
 

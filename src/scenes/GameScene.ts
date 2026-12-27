@@ -14,7 +14,7 @@ import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
 import { loadBestRun, offerBestRun } from '../replay/bestRun';
 import { Recorder } from '../replay/recording';
-import type { Snapshot } from '../replay/snapshot';
+import type { Snapshot } from '../../shared/snapshot';
 import { settings } from '../util/settings';
 import { loadBest, saveBest } from '../util/time';
 
