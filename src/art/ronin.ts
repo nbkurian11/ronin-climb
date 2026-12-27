@@ -1,13 +1,7 @@
 import Phaser from 'phaser';
+import { POSES, type Pose } from '../replay/snapshot';
 import { css, type ColorName } from '../config/palette';
 import { joint, limb, paint, polygon, shape, vertical, type Ctx, type Pt } from './paint';
-
-/**
- * Everything the ronin can be doing. The player, the ghost and the online rival all
- * draw themselves from a pose name, so a recording only has to store the name.
- */
-export const POSES = ['idle', 'run', 'jump', 'fall', 'land', 'slash', 'dead'] as const;
-export type Pose = (typeof POSES)[number];
 
 /** Show a pose. Calling it every frame is fine: an animation already playing carries on. */
 export function playPose(sprite: Phaser.GameObjects.Sprite, pose: Pose, speed = 1): void {
