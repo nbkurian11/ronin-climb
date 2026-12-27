@@ -49,6 +49,13 @@ function puffs(c: Ctx, seed: number, gap: number, y: number, size: [number, numb
 }
 
 export function createBackgroundArt(scene: Phaser.Scene): void {
+  /** A repeating strip. Its last row is left clear, or it would bleed into the top edge as a thin line. */
+  const strip = (key: string, h: number, draw: (c: Ctx) => void) =>
+    paint(scene, key, W, h, (c) => {
+      draw(c);
+      c.clearRect(0, h - 1, W, 1);
+    });
+
   for (const [key, stops] of Object.entries(SKIES))
     paint(scene, key, W, VIEW.h, (c) => {
       c.fillStyle = vertical(c, 0, VIEW.h, stops.map(([at, name]) => [at, css(name)]));
@@ -87,19 +94,19 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
   });
 
   // Two mountain ranges. The further one is paler, as if seen through haze.
-  paint(scene, 'bg-far', W, STRIP_H.far, (c) => {
+  strip('bg-far', STRIP_H.far, (c) => {
     const top = ridge(3, W, 7, 5);
     const fill = vertical(c, 30, 220, [[0, css('farPeak')], [1, css('farPeakLow')]]);
     land(c, STRIP_H.far, (x) => 95 + 75 * top(x), fill, css('rim', 0.5));
   });
-  paint(scene, 'bg-mountains', W, STRIP_H.mountains, (c) => {
+  strip('bg-mountains', STRIP_H.mountains, (c) => {
     const top = ridge(12, W, 6, 6);
     const fill = vertical(c, 40, 260, [[0, css('peak')], [1, css('peakLow')]]);
     land(c, STRIP_H.mountains, (x) => 130 + 85 * top(x), fill, css('rim', 0.55));
   });
 
   // FIELD: rolling hills with pines and round trees.
-  paint(scene, 'bg-hills', W, STRIP_H.hills, (c) => {
+  strip('bg-hills', STRIP_H.hills, (c) => {
     const curve = ridge(21, W, 5, 3, true);
     const top = (x: number) => 95 + 26 * curve(x);
     const r = rng(11);
@@ -129,7 +136,7 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
   });
 
   // FIELD: tall susuki (pampas) grass with feathery plumes, the classic moon-viewing plant.
-  paint(scene, 'bg-grass', W, STRIP_H.grass, (c) => {
+  strip('bg-grass', STRIP_H.grass, (c) => {
     const r = rng(23);
     const blades = Array.from({ length: 420 }, () => ({ x: r() * W, h: 18 + r() * 52, lean: (r() - 0.4) * 26, plume: r() < 0.1 }));
     c.fillStyle = css('grass');
@@ -155,7 +162,7 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
   });
 
   // ROOFTOPS: pagodas and houses, some with a light on.
-  paint(scene, 'bg-pagodas', W, STRIP_H.pagodas, (c) => {
+  strip('bg-pagodas', STRIP_H.pagodas, (c) => {
     const ground = 246;
     const r = rng(67);
     const wall = (cx: number, w: number, y: number, h: number) => {
@@ -207,7 +214,7 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
     for (const [cx, tiers, w] of [[100, 5, 82], [410, 3, 62], [665, 4, 74], [885, 2, 56]]) pagoda(cx, tiers, w);
   });
 
-  paint(scene, 'bg-cloudband', W, STRIP_H.cloudband, (c) => {
+  strip('bg-cloudband', STRIP_H.cloudband, (c) => {
     const body = vertical(c, 20, 110, [[0, css('cloud')], [1, css('violetMid')]]);
     puffs(c, 31, 34, 62, [18, 38], body, css('cloudRim'));
     c.fillStyle = body;
@@ -215,7 +222,7 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
   });
 
   // ABOVE THE CLOUDS: two rows of cloud tops, pink with the first light.
-  paint(scene, 'bg-cloudsea', W, STRIP_H.cloudsea, (c) => {
+  strip('bg-cloudsea', STRIP_H.cloudsea, (c) => {
     const back = vertical(c, 20, 120, [[0, css('dawnLow')], [1, css('dawnCloud')]]);
     puffs(c, 41, 52, 72, [28, 52], back, css('dawnCloudRim', 0.8));
     c.fillStyle = back;
@@ -226,7 +233,7 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
     c.fillRect(0, 142, W, 80);
   });
 
-  paint(scene, 'bg-wisps', W, STRIP_H.wisps, (c) => {
+  strip('bg-wisps', STRIP_H.wisps, (c) => {
     const r = rng(53);
     const wisps = Array.from({ length: 8 }, () => ({ x: r() * W, y: 15 + r() * 60, len: 60 + r() * 110 }));
     c.filter = 'blur(3px)';
