@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { POSES, type Pose } from '../replay/snapshot';
 import { css, type ColorName } from '../config/palette';
-import { joint, limb, paint, polygon, shape, vertical, type Ctx, type Pt } from './paint';
+import { haloed, joint, limb, paint, polygon, shape, vertical, type Ctx, type Pt } from './paint';
 
 /** Show a pose. Calling it every frame is fine: an animation already playing carries on. */
 export function playPose(sprite: Phaser.GameObjects.Sprite, pose: Pose, speed = 1): void {
@@ -214,7 +214,7 @@ export function createRoninArt(scene: Phaser.Scene): void {
     const keys = Array.from({ length: frames }, (_, i) => {
       const key = `ronin-${pose}-${i}`;
       const t = loop ? i / frames : i / (frames - 1); // a loop's last frame leads back to its first
-      paint(scene, key, RONIN_W, RONIN_H, (c) => drawRonin(c, { ...REST, ...rig(t) }));
+      paint(scene, key, RONIN_W, RONIN_H, (c) => haloed(c, css('moon', 0.95), 1.1, (inner) => drawRonin(inner, { ...REST, ...rig(t) })));
       return { key };
     });
     scene.anims.create({ key: `ronin-${pose}`, frames: keys, frameRate: fps, repeat: loop ? -1 : 0 });

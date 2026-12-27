@@ -266,7 +266,8 @@ export class GameScene extends Phaser.Scene {
     if (isNewBest) saveBest(this.elapsedMs);
 
     this.hud.update(this.elapsedMs, this.player.y);
-    this.hud.showWin(this.elapsedMs, this.deaths, best, isNewBest, settings.ghost && loadBestRun() !== undefined);
+    const panelRight = this.hud.showWin(this.elapsedMs, this.deaths, best, isNewBest, settings.ghost && loadBestRun() !== undefined);
+    if (this.ghost) this.ghost.panelRight = panelRight;
   }
 
   /** Camera shake that respects the player's Shake setting. */
