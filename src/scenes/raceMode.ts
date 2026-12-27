@@ -2,6 +2,10 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import type { RaceClient } from '../net/raceClient';
 import { showRoomInAddress } from '../net/serverUrl';
+import type { Snapshot } from '../../shared/snapshot';
+import { PALETTE } from '../config/palette';
+import { Ghost } from '../objects/Ghost';
+import { Pacer } from '../replay/pacer';
 import type { Hud } from '../ui/Hud';
 
 /**
@@ -11,6 +15,8 @@ import type { Hud } from '../ui/Hud';
 export class RaceMode {
   private startAt: number | null;
   private shown = '';
+  private pacer = new Pacer();
+  readonly rival: Ghost;
 
   constructor(
     private scene: Phaser.Scene,
@@ -18,6 +24,7 @@ export class RaceMode {
     private hud: Hud,
   ) {
     this.startAt = client.room?.startAt ?? null;
+    this.rival = new Ghost(scene, client.rival, PALETTE.petal, 'Friend');
     const stop = client.onChange(() => this.roomChanged());
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
   }
@@ -35,6 +42,11 @@ export class RaceMode {
     this.hud.countdown(label, label === 'Go!');
     if (label === 'Go!') sfx.go();
     else sfx.count();
+  }
+
+  /** Call every frame after moving, with where you are now. */
+  moved(me: Snapshot): void {
+    if (this.pacer.due(me.t)) this.client.sendPosition(me);
   }
 
   leave(): void {

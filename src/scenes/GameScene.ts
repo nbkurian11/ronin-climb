@@ -183,7 +183,10 @@ export class GameScene extends Phaser.Scene {
     this.camLimit = { x: worldW - VIEW.w, y: worldH - VIEW.h };
     this.moveCamera(Infinity); // start on the player
     const follow = (_time: number, delta: number) => {
-      if (!this.won) this.recorder.add(this.snapshot());
+      if (!this.won && !this.waiting) {
+        this.recorder.add(this.snapshot());
+        this.race?.moved(this.snapshot());
+      }
       this.moveCamera(delta);
     };
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, follow); // after physics has moved the player
@@ -193,6 +196,7 @@ export class GameScene extends Phaser.Scene {
 
     this.race = race && new RaceMode(this, race, this.hud);
     this.waiting = this.race !== undefined;
+    if (this.race) this.ghost = this.race.rival;
     if (this.waiting) this.physics.pause(); // oni must not start walking early
 
     const kb = this.input.keyboard!;
@@ -224,7 +228,7 @@ export class GameScene extends Phaser.Scene {
       this.physics.resume();
     }
     this.ghostMs += delta;
-    this.ghost?.show(this.ghostMs);
+    this.ghost?.show(this.race ? this.race.time : this.ghostMs);
     if (this.won) {
       this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
       return;

@@ -141,6 +141,64 @@ describe('the countdown', () => {
   });
 });
 
+describe('movement', () => {
+  const START_X = 80;
+  const START_Y = 2764;
+  function racing() {
+    const p = pair();
+    p.a.says({ type: 'ready' });
+    p.b.says({ type: 'ready' });
+    now += LIMITS.countdownMs;
+    return p;
+  }
+  const walk = (p: FakePlayer, t: number, x: number, y = START_Y, look = 3) => p.says({ type: 'pos', s: [t, x, y, look] });
+  const heard = (p: FakePlayer) => p.inbox.filter((m) => m.type === 'pos').length;
+
+  it('reaches the other player, and only them', () => {
+    const { a, b } = racing();
+    now += 100;
+    walk(a, 100, START_X + 30);
+    expect(b.last('pos')!.s).toEqual([100, START_X + 30, START_Y, 3]);
+    expect(heard(a)).toBe(0);
+  });
+  it('is ignored before the race', () => {
+    const { a, b } = pair();
+    walk(a, 0, START_X);
+    expect(heard(b)).toBe(0);
+  });
+  it.each([
+    ['teleporting', 200, 1000, 300],
+    ['moving in the future', 5000, 90, START_Y],
+    ['going back in time', 50, 90, START_Y],
+  ])('refuses %s, but play goes on', (_name, t, x, y) => {
+    const { a, b } = racing();
+    now += 200;
+    walk(a, 100, 100);
+    walk(a, t, x, y);
+    expect(heard(b)).toBe(1);
+    walk(a, 150, 110);
+    expect(heard(b)).toBe(2);
+  });
+  it('allows appearing at a lantern only after dying', () => {
+    const lantern = [5.5 * 32, 76 * 32 - 20] as const;
+    const { a, b } = racing();
+    now += 5000;
+    walk(a, 1000, 900, 2300);
+    walk(a, 1050, ...lantern);
+    expect(heard(b)).toBe(1);
+    walk(a, 1100, 900, 2300, 13); // dead
+    walk(a, 1550, ...lantern);
+    expect(heard(b)).toBe(3);
+  });
+  it('allows going back to the start, as after refreshing the page', () => {
+    const { a, b } = racing();
+    now += 5000;
+    walk(a, 1000, 900, 2300);
+    walk(a, 1050, START_X, START_Y);
+    expect(heard(b)).toBe(2);
+  });
+});
+
 it('answers a ping with the server time', () => {
   expect(new FakePlayer().says({ type: 'ping', t: 5 }).last('pong')).toEqual({ type: 'pong', t: 5, now });
 });

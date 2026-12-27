@@ -1,11 +1,14 @@
 import { ServerClock } from './serverClock';
-import { PROTOCOL_VERSION, type ClientMessage, type ErrorCode, type RoomState, type ServerMessage } from '../../shared/protocol';
+import { LiveSource } from './liveSource';
+import { pack, PROTOCOL_VERSION, unpack, type ClientMessage, type ErrorCode, type RoomState, type ServerMessage } from '../../shared/protocol';
+import type { Snapshot } from '../../shared/snapshot';
 
 /** Why we're not in a room: something the server said, or no server at all. */
 export type Problem = ErrorCode | 'offline';
 
 /** Give up on a first connection after this long. */
 const CONNECT_TIMEOUT_MS = 10_000;
+const MAX_UNSENT_BYTES = 2_000;
 
 /**
  * One player's connection to a race room. It knows nothing about Phaser: scenes read its
@@ -15,6 +18,8 @@ export class RaceClient {
   room: RoomState | undefined;
   problem: Problem | undefined;
   readonly clock = new ServerClock();
+  /** The other player's movement in this race. */
+  rival = new LiveSource();
 
   private socket: WebSocket | undefined;
   private listeners = new Set<() => void>();
@@ -39,6 +44,11 @@ export class RaceClient {
   raceTime(): number | undefined {
     const startAt = this.room?.startAt;
     return startAt == null ? undefined : this.clock.since(startAt);
+  }
+
+  sendPosition(s: Snapshot): void {
+    // If messages are piling up unsent, skip some: a late position is worthless.
+    if ((this.socket?.bufferedAmount ?? 0) < MAX_UNSENT_BYTES) this.send({ type: 'pos', s: pack(s) });
   }
 
   ready(): void {
@@ -75,7 +85,11 @@ export class RaceClient {
 
   private receive(m: ServerMessage): void {
     if (m.type === 'pong') return this.clock.learn(m.t, m.now, performance.now());
-    if (m.type === 'room') this.room = m;
+    if (m.type === 'pos') return this.rival.add(unpack(m.s), this.raceTime() ?? 0);
+    if (m.type === 'room') {
+      if (m.startAt !== this.room?.startAt) this.rival = new LiveSource(); // a new race
+      this.room = m;
+    }
     else if (m.type === 'error') return this.fail(m.code);
     this.changed();
   }

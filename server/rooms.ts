@@ -1,8 +1,10 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
-  LIMITS, PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS,
-  type ClientMessage, type ErrorCode, type RivalState, type RoomState, type Seat, type ServerMessage,
+  LIMITS, PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS, unpack,
+  type ClientMessage, type ErrorCode, type PackedSnapshot, type RivalState, type RoomState, type Seat, type ServerMessage,
 } from '../shared/protocol.ts';
+import type { Snapshot } from '../shared/snapshot.ts';
+import { isPossible } from './moves.ts';
 
 // The rules of a race room. There's no networking in here: a Connection is anything that can
 // be sent messages, and the clock is passed in, so tests can run a whole race in no time.
@@ -17,6 +19,8 @@ interface Player {
   token: string;
   connection: Connection | null;
   ready: boolean;
+  /** Where they were last, if they've moved in this race. */
+  last: Snapshot | null;
 }
 
 interface Room {
@@ -64,6 +68,7 @@ export class Rooms {
     at.room.lastActive = this.now();
     if (m.type === 'leave') this.remove(at.room, at.seat);
     else if (m.type === 'ready') this.ready(at.room, at.seat);
+    else if (m.type === 'pos') this.move(at.room, at.seat, m.s);
   }
 
   /** The connection is gone, for whatever reason. */
@@ -99,7 +104,7 @@ export class Rooms {
 
   private sit(from: Connection, room: Room, seat: Seat): void {
     const token = randomBytes(16).toString('base64url'); // 22 characters, impossible to guess
-    room.players[seat] = { token, connection: from, ready: false };
+    room.players[seat] = { token, connection: from, ready: false, last: null };
     room.lastActive = this.now();
     this.where.set(from, { room, seat });
     from.send({ type: 'welcome', room: room.code, token });
@@ -114,9 +119,22 @@ export class Rooms {
     me.ready = true;
     if (rival.ready) {
       room.startAt = this.now() + LIMITS.countdownMs;
-      me.ready = rival.ready = false;
+      for (const p of [me, rival]) {
+        p.ready = false;
+        p.last = null;
+      }
     }
     this.announce(room);
+  }
+
+  /** Check a movement and pass it straight on. Impossible ones are dropped. */
+  private move(room: Room, seat: Seat, s: PackedSnapshot): void {
+    if (room.startAt === null) return;
+    const me = room.players[seat]!;
+    const next = unpack(s);
+    if (!isPossible(me.last, next, this.now() - room.startAt)) return;
+    me.last = next;
+    room.players[other(seat)]?.connection?.send({ type: 'pos', s });
   }
 
   private remove(room: Room, seat: Seat, why?: ErrorCode): void {
