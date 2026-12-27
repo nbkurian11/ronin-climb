@@ -43,8 +43,9 @@ export class MenuScene extends Phaser.Scene {
       text(this, cxL + 104, cy + 8 + i * 25, v);
     });
 
-    // Options
-    new MenuList(this, cx - 56, 350, [
+    // Options, on a panel of their own so the trees don't show through the words
+    panel(this, cxL, 342, cw, 112);
+    new MenuList(this, cx - 44, 348, [
       { label: () => 'Start', action: () => this.scene.start('Game') },
       { label: () => `Ghost: ${settings.ghost ? 'on' : 'off'}`, action: () => settings.toggle('ghost') },
       { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
