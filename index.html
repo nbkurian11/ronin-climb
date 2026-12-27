@@ -36,5 +36,37 @@
       <button type="button">I have a keyboard</button>
     </div>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      // Counts visits with GoatCounter, on the live site only. The game never waits for this.
+      if (location.hostname === 'nbkurian11.github.io') {
+        // Race links hold a room code, so they all count as "race" and no ?... part is ever sent.
+        const isRace = new URLSearchParams(location.search).has('room');
+        window.goatcounter = {
+          no_onload: true, // count below instead, once the room code is taken out
+          path: isRace ? 'race' : location.pathname,
+          referrer: (from) => (from.startsWith(location.origin) ? '' : from),
+        };
+
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://gc.zgo.at/count.js';
+        script.dataset.goatcounter = 'https://noelk.goatcounter.com/count';
+        script.onload = () => {
+          // count.js also sends the address's ?... part as "q", whatever the path is.
+          const getData = window.goatcounter.get_data;
+          window.goatcounter.get_data = (vars) => ({ ...getData(vars), q: '' });
+
+          // Like count.js itself: a tab opened in the background counts when it's first looked at.
+          const countWhenVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            document.removeEventListener('visibilitychange', countWhenVisible);
+            window.goatcounter.count();
+          };
+          document.addEventListener('visibilitychange', countWhenVisible);
+          countWhenVisible();
+        };
+        document.head.append(script);
+      }
+    </script>
   </body>
 </html>
