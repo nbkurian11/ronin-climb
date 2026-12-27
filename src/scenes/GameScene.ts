@@ -292,7 +292,9 @@ export class GameScene extends Phaser.Scene {
     this.player.rest();
     sfx.win();
     if (this.race) {
-      this.elapsedMs = Math.round(this.elapsedMs); // as it's sent, so every place shows the same time
+      // Physics runs before update(), so elapsedMs is still the last frame's time. Rounded as it's
+      // sent, so every place shows the same time.
+      this.elapsedMs = Math.round(this.race.time);
       this.hud.update(this.elapsedMs, this.player.y, this.other);
       return this.race.finished({ ...this.snapshot(), y: this.finishY }); // kept apart from your own best times
     }

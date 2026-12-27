@@ -14,12 +14,20 @@ export async function startLagProxy(options: { port: number; target: number; del
   let silent = false;
 
   const pipeLate = (from: Socket, to: Socket) => {
-    let free = 0; // never let a later piece overtake an earlier one
-    from.on('data', (data) => {
+    // A real connection never delivers out of order, so pieces wait in line. Giving each its own
+    // timer isn't enough: two due at the same moment can go off the wrong way round.
+    const waiting: { data: Buffer; at: number }[] = [];
+    const deliver = () => {
+      while (waiting.length && waiting[0].at <= performance.now()) {
+        const { data } = waiting.shift()!;
+        if (to.writable) to.write(data);
+      }
+      if (waiting.length) setTimeout(deliver, Math.max(1, waiting[0].at - performance.now()));
+    };
+    from.on('data', (data: Buffer) => {
       if (silent) return;
-      const at = Math.max(free, performance.now() + options.delay + Math.random() * (options.wobble ?? 0));
-      free = at;
-      setTimeout(() => to.writable && to.write(data), Math.max(0, at - performance.now()));
+      waiting.push({ data, at: performance.now() + options.delay + Math.random() * (options.wobble ?? 0) });
+      if (waiting.length === 1) setTimeout(deliver, options.delay);
     });
     from.on('close', () => to.destroy());
     from.on('error', () => to.destroy());

@@ -228,6 +228,14 @@ At 250 ms the friend is more than half a second behind, so someone who looks lev
 - **Considered:** the first finish message to arrive wins.
 - **Why:** otherwise the player with the faster connection would win close races.
 
+### A refused finish still ends the race
+
+- **Chose:** if the server can't believe a finish, it waits 4 seconds for a better one. Once the other player is done too, both are told there's no winner, and the server's log says why.
+- **Considered:** ignoring it, as before, or giving the win to the other player.
+- **Why:** in a real race, someone leapt into the gate. The game reports a finish as standing on the ground, so the server saw a sudden drop, took it for teleporting, and said nothing. Both players waited for a winner that never came. Now the server only asks whether they could have reached the gate's opening. Giving the win to the other player would have named the wrong one.
+- **Weak spot:** a cheat can spoil a race by sending a bad finish. They get "no winner", never a win.
+- **Why the tests missed it:** the test bot always ran in along the ground.
+
 ### A dropped player keeps their seat for 15 seconds
 
 - **Chose:** each player gets a secret token. The game reconnects with it by itself, and refreshing the page works too. You keep playing while it reconnects. After 15 seconds the other player can finish alone.

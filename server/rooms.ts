@@ -4,7 +4,7 @@ import {
   type ClientMessage, type ErrorCode, type PackedSnapshot, type RivalState, type RoomState, type Seat, type ServerMessage,
 } from '../shared/protocol.ts';
 import type { Snapshot } from '../shared/snapshot.ts';
-import { isAtGate, isPossible } from './moves.ts';
+import { isPossible, isPossibleFinish } from './moves.ts';
 
 // The rules of a race room. There's no networking in here: a Connection is anything that can
 // be sent messages, and the clock is passed in, so tests can run a whole race in no time.
@@ -32,6 +32,8 @@ interface Room {
   /** Server time of "go" for the current race, or null in the lobby. */
   startAt: number | null;
   times: RoomState['times'];
+  /** Server time when each player's finish was first refused, unless something later was accepted. */
+  refused: [number | null, number | null];
   result: RoomState['result'];
   lastActive: number;
 }
@@ -41,6 +43,8 @@ const MAX_ROOMS = 200;
 const IDLE_ROOM_MS = 30 * 60_000;
 /** Once someone has finished, the other player has this long. */
 const AFTER_FIRST_MS = 3 * 60_000;
+/** A refused finish has this long to come right, since the game keeps sending it. Then nobody wins. */
+const REFUSED_MS = 4_000;
 /** No race goes on longer than this. */
 const LONGEST_RACE_MS = 15 * 60_000;
 const SEATS: Seat[] = [0, 1];
@@ -52,9 +56,12 @@ export class Rooms {
   private rooms = new Map<string, Room>();
   private where = new Map<Connection, { room: Room; seat: Seat }>();
   private now: () => number;
+  private log: (line: string) => void;
 
-  constructor(now: () => number) {
+  /** @param log told when a finish is refused, so the server's log can explain a race with no winner */
+  constructor(now: () => number, log: (line: string) => void = () => {}) {
     this.now = now;
+    this.log = log;
   }
 
   get count(): number {
@@ -109,8 +116,8 @@ export class Rooms {
       }
       if (isRacing(room)) {
         const raceTime = this.now() - room.startAt!;
-        const first = Math.min(...room.times.map((t) => t ?? Infinity));
-        if (raceTime > Math.min(LONGEST_RACE_MS, first + AFTER_FIRST_MS)) this.settle(room, true);
+        const first = Math.min(...SEATS.map((s) => room.times[s] ?? (room.refused[s] ?? Infinity) - room.startAt!));
+        this.settle(room, raceTime > Math.min(LONGEST_RACE_MS, first + AFTER_FIRST_MS));
       }
       if (this.now() - room.lastActive > IDLE_ROOM_MS) for (const seat of SEATS) this.remove(room, seat, 'not-found');
     }
@@ -122,7 +129,7 @@ export class Rooms {
     do {
       code = Array.from({ length: ROOM_LENGTH }, () => ROOM_LETTERS[randomInt(ROOM_LETTERS.length)]).join('');
     } while (this.rooms.has(code));
-    const room: Room = { code, players: [null, null], startAt: null, times: [null, null], result: null, lastActive: this.now() };
+    const room: Room = { code, players: [null, null], startAt: null, times: [null, null], refused: [null, null], result: null, lastActive: this.now() };
     this.rooms.set(code, room);
     this.sit(from, room, 0);
   }
@@ -170,6 +177,7 @@ export class Rooms {
     if (rival.ready) {
       room.startAt = this.now() + LIMITS.countdownMs;
       room.times = [null, null];
+      room.refused = [null, null];
       room.result = null;
       for (const p of [me, rival]) {
         p.ready = false;
@@ -186,27 +194,44 @@ export class Rooms {
     const next = unpack(s);
     if (!isPossible(me.last, next, this.now() - room.startAt!)) return;
     me.last = next;
+    room.refused[seat] = null; // still climbing after all
     room.players[other(seat)]?.connection?.send({ type: 'pos', s });
   }
 
   /** The finish is a movement too: it has to be possible, and it has to end at the gate. */
   private finish(room: Room, seat: Seat, s: PackedSnapshot): void {
-    this.move(room, seat, s);
-    const last = room.players[seat]!.last;
-    if (!isRacing(room) || room.times[seat] !== null || last?.t !== s[0] || !isAtGate(last)) return;
-    room.times[seat] = last.t;
+    if (!isRacing(room) || room.times[seat] !== null) return;
+    const me = room.players[seat]!;
+    const next = unpack(s);
+    const raceTime = this.now() - room.startAt!;
+    if (isPossibleFinish(me.last, next, raceTime)) {
+      me.last = next;
+      room.times[seat] = next.t;
+      room.refused[seat] = null;
+      room.players[other(seat)]?.connection?.send({ type: 'pos', s });
+      this.announce(room);
+    } else if (room.refused[seat] === null) {
+      // Never keep this quiet: both players would wait for a result that can't come.
+      room.refused[seat] = this.now();
+      const last = me.last ? pack(me.last).join(' ') : 'none';
+      this.log(`Finish refused: seat ${seat}, sent ${s.join(' ')}, last position ${last}, race time ${Math.round(raceTime)}`);
+    }
     this.settle(room, false);
-    this.announce(room);
   }
 
-  /** End the race if everyone still here has finished, or if time is up. */
+  /** End the race if everyone still here is done, or if time is up. */
   private settle(room: Room, timeUp: boolean): void {
     if (!isRacing(room)) return;
-    if (!timeUp && SEATS.some((seat) => room.players[seat] && room.times[seat] === null)) return;
-    const [a, b] = room.times.map((t) => t ?? Infinity);
+    const { times, refused } = room;
+    const isDone = (seat: Seat) =>
+      !room.players[seat] || times[seat] !== null || this.now() - (refused[seat] ?? Infinity) > REFUSED_MS;
+    if (!timeUp && !SEATS.every(isDone)) return;
+    const [a, b] = times.map((t) => t ?? Infinity);
+    // Someone says they finished, but we couldn't check it. Naming a winner would be a guess.
+    const unsure = SEATS.some((seat) => refused[seat] !== null);
     // Times are each player's own, so lag never decides a race.
-    room.result = { winner: a === b ? (a === Infinity ? null : 'draw') : a < b ? 0 : 1 };
-    if (timeUp) this.announce(room);
+    room.result = { winner: unsure || (a === b && a === Infinity) ? null : a === b ? 'draw' : a < b ? 0 : 1 };
+    this.announce(room);
   }
 
   private remove(room: Room, seat: Seat, why?: ErrorCode): void {

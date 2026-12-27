@@ -15,6 +15,9 @@ const LOST: Partial<Record<Problem, string>> = {
   replaced: 'This race was opened in another window.',
 };
 
+/** Stop saying "Checking times..." if the server hasn't confirmed your finish after this long. */
+const UNCONFIRMED_MS = 10_000;
+
 /**
  * Everything GameScene does differently in an online race. The scene makes one of these
  * per race and calls it; in single player it doesn't exist, so nothing here can break that.
@@ -24,6 +27,7 @@ export class RaceMode {
   private shown = '';
   private pacer = new Pacer();
   private mine: Snapshot | undefined; // your finish
+  private unconfirmed = false; // your finish, after waiting a while
   private rivalDone = false;
   private rivalLeft = false;
   readonly rival: OtherRonin;
@@ -71,6 +75,10 @@ export class RaceMode {
       loop: true,
       callback: () => (this.confirmed ? again.remove() : this.client.sendFinish(me)),
     });
+    this.scene.time.delayedCall(UNCONFIRMED_MS, () => {
+      this.unconfirmed = !this.confirmed;
+      this.showResults();
+    });
     this.showResults();
   }
 
@@ -95,11 +103,12 @@ export class RaceMode {
     const rivalSeat = room.you === 0 ? 1 : 0;
     const theirs = room.times[rivalSeat];
     if (!room.result) {
+      if (this.unconfirmed && !this.confirmed) return this.hud.raceResult('No winner yet', time, "The server can't confirm your time.", 'Esc  leave');
       return this.hud.raceResult('Finished', time, theirs === null ? 'Your friend is still climbing...' : 'Checking times...', 'Esc  leave');
     }
     const { winner } = room.result;
-    const title = winner === 'draw' ? 'A draw!' : winner === room.you ? 'You win!' : 'Friend wins';
-    const gap = theirs === null ? 'Your friend did not finish.' : `Friend ${formatTime(theirs)}      ${(Math.abs(this.mine.t - theirs) / 1000).toFixed(2)} s apart`;
+    const title = winner === null ? 'No winner' : winner === 'draw' ? 'A draw!' : winner === room.you ? 'You win!' : 'Friend wins';
+    const gap = winner === null ? "The server couldn't check both times." : theirs === null ? 'Your friend did not finish.' : `Friend ${formatTime(theirs)}      ${(Math.abs(this.mine.t - theirs) / 1000).toFixed(2)} s apart`;
     const next = room.rival === 'none' ? 'Enter  lobby' : room.ready[room.you] ? 'Waiting for your friend...' : room.ready[rivalSeat] ? 'Enter  accept the rematch' : 'Enter  rematch';
     this.hud.raceResult(title, time, gap, `${next}      Esc  leave`);
   }
