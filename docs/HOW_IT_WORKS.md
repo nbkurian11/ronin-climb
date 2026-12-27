@@ -230,6 +230,13 @@ At 250 ms the friend is more than half a second behind, so someone who looks lev
 - **Measured:** after a clean drop, the player was back within about a second of the network returning. If the connection goes silent without closing, it took 4 to 5 seconds to notice.
 - **Weak spot:** refreshing puts you back at the start of the level, because the server doesn't store checkpoints.
 
+### Wait for a sleeping server
+
+- **Chose:** the race screen keeps trying for two and a half minutes. After 3 seconds it says "Waking up the server". If that fails, it says so, and you can try again or go back to the menu.
+- **Considered:** giving up after 10 seconds, as before, or paying for a server that never sleeps.
+- **Why:** the free server sleeps after 15 quiet minutes and takes about a minute to wake up. The connection may hang or be refused while it wakes, so the game handles both.
+- **Weak spot:** the game can't tell a sleeping server from a broken one, so a broken one also takes two and a half minutes to report.
+
 ### Don't trust messages
 
 - **Chose:** the server checks the type and range of every field and builds a clean copy. Messages are limited to 1 KB and about 40 a second. Only the game's own website may connect. Movements that are faster than possible, from the future, or that finish away from the gate are dropped.

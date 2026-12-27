@@ -74,13 +74,22 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    const { room, problem, reconnecting, clock } = this.client!;
+    const { room, problem, reconnecting, waking, clock } = this.client!;
     if (problem) {
       return this.show([
         [PROBLEMS[problem], 'moon'],
         ['Single player still works.', 'moon'],
         ['', 'moon'],
         [`Enter  ${problem === 'offline' ? 'try again' : 'make a new room'}      Esc  menu`, 'stoneLight'],
+      ]);
+    }
+    if (waking) {
+      return this.show([
+        ['Waking up the server...', 'gold'],
+        ['It sleeps when nobody is racing.', 'moon'],
+        ['This usually takes about a minute.', 'moon'],
+        ['', 'moon'],
+        ['Esc  menu', 'stoneLight'],
       ]);
     }
     if (!room || reconnecting || !clock.matched) return this.show([['Connecting...', 'moon'], ['', 'moon'], ['Esc  menu', 'stoneLight']]);

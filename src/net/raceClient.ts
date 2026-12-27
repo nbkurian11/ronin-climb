@@ -6,10 +6,16 @@ import { ServerClock } from './serverClock';
 /** Why we're not in a room: something the server said, no server at all, or gone for too long. */
 export type Problem = ErrorCode | 'offline' | 'lost-place';
 
-/** Give up on one attempt to connect after this long. */
-const CONNECT_TIMEOUT_MS = 10_000;
-const RECONNECT_TIMEOUT_MS = 3_000;
-const RETRY_EVERY_MS = 1_000;
+/**
+ * A free server sleeps when nobody is racing and needs about a minute to wake up. Meanwhile
+ * a connection may hang or be refused, so keep trying for this long before giving up.
+ */
+const WAKE_UP_MS = 150_000;
+/** After this long with no answer, tell the player that the server is probably asleep. */
+const ASLEEP_AFTER_MS = 3_000;
+/** Give up on one attempt to connect after this long, and wait a little before the next. */
+const FIRST_CONNECT = { timeout: 20_000, retry: 3_000 };
+const RECONNECT = { timeout: 3_000, retry: 1_000 };
 /**
  * Stop trying to come back after this long. The server keeps the seat for 15 seconds, but
  * it can take up to 10 to notice we've gone, so trying a bit longer is worth it.
@@ -29,6 +35,8 @@ export class RaceClient {
   problem: Problem | undefined;
   /** True while the connection is gone and we're trying to get it back. */
   reconnecting = false;
+  /** True while we wait for a server that is probably asleep. */
+  waking = false;
   readonly clock = new ServerClock();
   /** The other player's movement in this race. */
   rival = new LiveSource();
@@ -41,6 +49,8 @@ export class RaceClient {
   private unansweredSince: number | undefined;
   private pinger: ReturnType<typeof setTimeout> | undefined;
   private retry: ReturnType<typeof setTimeout> | undefined;
+  private asleep: ReturnType<typeof setTimeout>;
+  private readonly giveUpAt = performance.now() + WAKE_UP_MS; // only until we first get in
 
   /** @param code room to join; leave it out to make a new one */
   constructor(
@@ -48,6 +58,10 @@ export class RaceClient {
     private code?: string,
   ) {
     this.token = code && loadSeat(code); // set if this page was refreshed during a race
+    this.asleep = setTimeout(() => {
+      this.waking = true;
+      this.changed();
+    }, ASLEEP_AFTER_MS);
     this.connect();
   }
 
@@ -86,7 +100,8 @@ export class RaceClient {
   private connect(): void {
     const socket = new WebSocket(this.url);
     this.socket = socket;
-    const timeout = setTimeout(() => this.dropped(socket), this.reconnecting ? RECONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS);
+    const wait = this.reconnecting ? RECONNECT.timeout : Math.min(FIRST_CONNECT.timeout, this.giveUpAt - performance.now());
+    const timeout = setTimeout(() => this.dropped(socket), wait);
     socket.onopen = () => {
       clearTimeout(timeout);
       const v = PROTOCOL_VERSION;
@@ -121,6 +136,7 @@ export class RaceClient {
         saveSeat(m.room, m.token);
         this.reconnecting = false;
         this.droppedAt = undefined;
+        this.awake();
         return;
       case 'room':
         if (m.startAt !== this.room?.startAt) this.rival = new LiveSource(); // a new race
@@ -152,12 +168,17 @@ export class RaceClient {
   private dropped(socket: WebSocket): void {
     if (this.socket !== socket) return; // an old one we've already given up on
     this.disconnect();
-    if (!this.room) return this.fail('offline'); // never got in
     const now = performance.now();
+    if (!this.room) {
+      // Never got in. Maybe the server is still waking up.
+      if (now + FIRST_CONNECT.retry >= this.giveUpAt) return this.fail('offline');
+      this.retry = setTimeout(() => this.connect(), FIRST_CONNECT.retry);
+      return;
+    }
     this.droppedAt ??= now;
     if (now - this.droppedAt > GIVE_UP_MS) return this.fail('offline');
     this.reconnecting = true;
-    this.retry = setTimeout(() => this.connect(), RETRY_EVERY_MS);
+    this.retry = setTimeout(() => this.connect(), RECONNECT.retry);
     this.changed();
   }
 
@@ -168,8 +189,14 @@ export class RaceClient {
     old?.close();
   }
 
+  private awake(): void {
+    clearTimeout(this.asleep);
+    this.waking = false;
+  }
+
   private stop(): void {
     this.done = true;
+    this.awake();
     clearTimeout(this.retry);
     this.disconnect();
     forgetSeat();
