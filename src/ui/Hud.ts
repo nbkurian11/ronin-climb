@@ -80,7 +80,8 @@ export class Hud {
     this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
   }
 
-  showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): void {
+  /** Returns the panel's right edge, so other things can keep clear of it. */
+  showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): number {
     const s = this.scene;
     const { w: W, h: H } = VIEW;
     const w = 440;
@@ -94,5 +95,6 @@ export class Hud {
     const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
     pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
     pin(text(s, W / 2, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
+    return x + w;
   }
 }
