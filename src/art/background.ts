@@ -4,15 +4,13 @@ import { VIEW } from '../config/view';
 import { glow, paint, polygon, ridge, rng, vertical, wrapped, type Ctx, type Pt } from './paint';
 
 // Background strips. Each is one screen wide and tiles seamlessly left-right.
-// The three areas have their own colours (see palette.ts): sunset in the field,
-// violet night over the rooftops, dawn above the clouds.
+// These are the rooftops and the clouds, still in their old colours. The field is in field.ts.
 const W = VIEW.w;
 
 /** Heights of the strips, shared with world/Background.ts. */
-export const STRIP_H = { far: 330, mountains: 340, hills: 220, grass: 120, pagodas: 270, cloudband: 120, cloudsea: 220, wisps: 90 };
+export const STRIP_H = { far: 330, mountains: 340, pagodas: 270, cloudband: 120, cloudsea: 220, wisps: 90 };
 
 const SKIES: Record<string, [number, ColorName][]> = {
-  'bg-sky-field': [[0, 'sunsetTop'], [0.38, 'sunsetMid'], [0.62, 'sunsetLow'], [0.85, 'sunsetGlow']],
   'bg-sky-roofs': [[0, 'violetTop'], [0.5, 'violetMid'], [1, 'violetLow']],
   'bg-sky-sky': [[0, 'dawnTop'], [0.38, 'dawnMid'], [0.68, 'dawnLow'], [0.9, 'dawnGlow']],
 };
@@ -96,69 +94,13 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
   // Two mountain ranges. The further one is paler, as if seen through haze.
   strip('bg-far', STRIP_H.far, (c) => {
     const top = ridge(3, W, 7, 5);
-    const fill = vertical(c, 30, 220, [[0, css('farPeak')], [1, css('farPeakLow')]]);
-    land(c, STRIP_H.far, (x) => 95 + 75 * top(x), fill, css('rim', 0.5));
+    const fill = vertical(c, 30, 220, [[0, css('farRange')], [1, css('farRangeLow')]]);
+    land(c, STRIP_H.far, (x) => 95 + 75 * top(x), fill, css('rangeRim', 0.5));
   });
   strip('bg-mountains', STRIP_H.mountains, (c) => {
     const top = ridge(12, W, 6, 6);
-    const fill = vertical(c, 40, 260, [[0, css('peak')], [1, css('peakLow')]]);
-    land(c, STRIP_H.mountains, (x) => 130 + 85 * top(x), fill, css('rim', 0.55));
-  });
-
-  // FIELD: rolling hills with pines and round trees.
-  strip('bg-hills', STRIP_H.hills, (c) => {
-    const curve = ridge(21, W, 5, 3, true);
-    const top = (x: number) => 95 + 26 * curve(x);
-    const r = rng(11);
-    const trees = Array.from({ length: 44 }, () => ({ x: r() * W, size: 14 + r() * 26, pine: r() < 0.6 }));
-    wrapped(c, W, () => {
-      for (const { x, size, pine } of trees) {
-        const y = top(x) + 3;
-        c.fillStyle = vertical(c, y - size * 1.5, y, [[0, css('hillRim')], [0.6, css('hill')], [1, css('hillDark')]]);
-        if (pine) {
-          for (let k = 0; k < 4; k++) {
-            const half = size * (0.14 + 0.09 * k);
-            const base = y - size * (1.05 - 0.33 * k);
-            polygon(c, [[x, base - size * 0.45], [x + half, base], [x - half, base]]);
-            c.fill();
-          }
-        } else {
-          for (const [dx, dy, s] of [[-0.25, 0.55, 0.32], [0.25, 0.55, 0.32], [0, 0.8, 0.36]]) {
-            c.beginPath();
-            c.arc(x + dx * size, y - dy * size, s * size, 0, Math.PI * 2);
-            c.fill();
-          }
-        }
-      }
-    });
-    const fill = vertical(c, 70, 170, [[0, css('hill')], [1, css('hillDark')]]);
-    land(c, STRIP_H.hills, top, fill, css('hillRim', 0.7), 2);
-  });
-
-  // FIELD: tall susuki (pampas) grass with feathery plumes, the classic moon-viewing plant.
-  strip('bg-grass', STRIP_H.grass, (c) => {
-    const r = rng(23);
-    const blades = Array.from({ length: 420 }, () => ({ x: r() * W, h: 18 + r() * 52, lean: (r() - 0.4) * 26, plume: r() < 0.1 }));
-    c.fillStyle = css('grass');
-    c.fillRect(0, 100, W, 20);
-    wrapped(c, W, () => {
-      for (const { x, h, lean, plume } of blades) {
-        const tip: Pt = [x + lean, 102 - h];
-        c.strokeStyle = vertical(c, tip[1], 102, [[0, css('grassTip')], [0.7, css('grass')]]);
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.moveTo(x, 104);
-        c.quadraticCurveTo(x, 104 - h * 0.6, ...tip);
-        c.stroke();
-        if (!plume || h < 40) continue;
-        c.strokeStyle = css('moon', 0.45);
-        c.lineWidth = 2.6;
-        c.beginPath();
-        c.moveTo(...tip);
-        c.quadraticCurveTo(tip[0] + 5, tip[1] - 7, tip[0] + 13, tip[1] - 3);
-        c.stroke();
-      }
-    });
+    const fill = vertical(c, 40, 260, [[0, css('range')], [1, css('rangeLow')]]);
+    land(c, STRIP_H.mountains, (x) => 130 + 85 * top(x), fill, css('rangeRim', 0.55));
   });
 
   // ROOFTOPS: pagodas and houses, some with a light on.
@@ -249,14 +191,13 @@ export function createBackgroundArt(scene: Phaser.Scene): void {
     c.filter = 'none';
   });
 
-  // A cherry petal, for the ones drifting past the camera.
-  paint(scene, 'petal', 10, 8, (c) => {
+  // A falling leaf, painted white so each one can be given its own colour.
+  paint(scene, 'leaf', 12, 8, (c) => {
     c.beginPath();
-    c.moveTo(1, 4);
-    c.quadraticCurveTo(4, -0.5, 9, 3);
-    c.quadraticCurveTo(7.5, 4, 9, 5.5);
-    c.quadraticCurveTo(4, 8.5, 1, 4);
-    c.fillStyle = css('petal');
+    c.moveTo(0.5, 4);
+    c.quadraticCurveTo(5, -1.5, 11.5, 4);
+    c.quadraticCurveTo(5, 9.5, 0.5, 4);
+    c.fillStyle = css('white');
     c.fill();
   });
 }

@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { createBackgroundArt } from '../art/background';
+import { createFieldArt } from '../art/field';
 import { createOniArt } from '../art/oni';
 import { createPropArt } from '../art/props';
 import { createRoninArt } from '../art/ronin';
 import { createTerrainArt } from '../art/terrain';
-import { createWaterfallArt } from '../art/waterfall';
 
 // Paints all the art once, as textures (see src/art/).
 // Doing it here (not in GameScene) means restarting the level doesn't repaint it.
@@ -15,7 +15,7 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     createBackgroundArt(this);
-    createWaterfallArt(this);
+    createFieldArt(this);
     createTerrainArt(this);
     createPropArt(this);
     createRoninArt(this);

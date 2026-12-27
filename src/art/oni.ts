@@ -68,7 +68,7 @@ function drawOni(c: Ctx, t: number, hurt = false): void {
   c.bezierCurveTo(chest[0] + 9, chest[1] - 7.5, chest[0] + 11.5, chest[1] + 1, hip[0] + 8, hip[1] + 1);
   c.closePath();
   const skin = c.createRadialGradient(chest[0] + 3, chest[1] - 3, 1, chest[0], chest[1] + 2, 14);
-  skin.addColorStop(0, css('sunsetGlow'));
+  skin.addColorStop(0, css('redLight'));
   skin.addColorStop(0.35, css('red'));
   skin.addColorStop(1, css('blood'));
   shape(c, skin);
@@ -127,7 +127,7 @@ function drawHead(c: Ctx, [x, y]: Pt, hurt: boolean): void {
   c.bezierCurveTo(9, 0.5, 8.6, 5.6, 3.6, 6);
   c.bezierCurveTo(-2, 6.6, -6, 4, -6, -2);
   c.closePath();
-  shape(c, vertical(c, -7, 6, [[0, css('sunsetGlow')], [0.35, css('red')], [1, css('blood')]]));
+  shape(c, vertical(c, -7, 6, [[0, css('redLight')], [0.35, css('red')], [1, css('blood')]]));
   polygon(c, [[-6.4, 0], [-5.8, -6], [-1, -7.6], [4.6, -7], [1.4, -5], [-2, -4.6], [-3.6, -0.6]]); // fringe
   c.fillStyle = css('snow');
   c.fill();

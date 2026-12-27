@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { fit } from '../art/paint';
 import { playPose, RONIN_BODY } from '../art/ronin';
+import { PALETTE } from '../config/palette';
 import { RES } from '../config/view';
 import { TUNING } from '../config/tuning';
 import type { Pose } from '../replay/snapshot';
@@ -150,7 +151,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.enable = false;
     this.slashFx.setVisible(false);
     this.setPose('dead');
-    this.setTint(0xffb0a8);
+    this.setTint(PALETTE.redLight);
     this.scene.tweens.add({
       targets: this,
       alpha: 0,

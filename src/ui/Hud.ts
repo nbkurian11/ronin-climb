@@ -47,7 +47,7 @@ export class Hud {
     pin(panel(scene, px, top, pw, ph));
     this.barTop = top + 22;
     this.barH = ph - 60;
-    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.haze)); // track
+    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.teal)); // track
     pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
     this.ghostDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4, PALETTE.water, 0.7).setVisible(false));
     this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
@@ -77,7 +77,9 @@ export class Hud {
   flash(message: string): void {
     const W = VIEW.w;
     const t = pin(text(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
-    this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
+    const box = pin(panel(this.scene, W / 2 - t.width / 2 - 12, 94, t.width + 24, 32)).setDepth(DEPTH - 1); // the sky is too bright for words alone
+    const gone = () => (t.destroy(), box.destroy());
+    this.scene.tweens.add({ targets: [t, box], alpha: 0, y: '-=14', delay: 600, duration: 500, onComplete: gone });
   }
 
   /** Returns the panel's right edge, so other things can keep clear of it. */

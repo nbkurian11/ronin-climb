@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import { FALLS, FIELD, STREAK_H } from '../art/field';
 import { fit } from '../art/paint';
+import { PALETTE } from '../config/palette';
 import { RES, VIEW } from '../config/view';
 import { TILE } from '../levels/level1';
-import { Waterfall } from './Waterfall';
 
 // The level has three areas as you climb. Each background layer belongs to one or
 // more areas and fades in/out as the camera moves between them.
@@ -24,16 +25,14 @@ interface LayerDef {
 
 // Back to front. Further layers have smaller f, so they move less: that's the depth illusion.
 const LAYERS: LayerDef[] = [
-  { key: 'bg-far', areas: ['field', 'roofs'], f: 0.03, bottom: 560, night: true },
-  { key: 'bg-mountains', areas: ['field', 'roofs'], f: 0.07, bottom: 600, night: true },
-  { key: 'bg-hills', areas: ['field'], f: 0.15, bottom: 580 },
-  { key: 'bg-grass', areas: ['field'], f: 0.3, bottom: 560 },
+  { key: 'bg-far', areas: ['roofs'], f: 0.03, bottom: 560, night: true },
+  { key: 'bg-mountains', areas: ['roofs'], f: 0.07, bottom: 600, night: true },
   { key: 'bg-pagodas', areas: ['roofs'], f: 0.18, bottom: 580 },
   { key: 'bg-cloudband', areas: ['roofs'], f: 0.35, bottom: 640, drift: 9, alpha: 0.9 },
   { key: 'bg-cloudsea', areas: ['sky'], f: 0.12, bottom: 610, drift: 3 },
   { key: 'bg-wisps', areas: ['sky'], f: 0.3, bottom: 330, drift: 14, alpha: 0.7 },
 ];
-const WATERFALL = { x: 176, bottom: 512, f: 0.11 }; // between the mountains and the hills
+const WATER_SPEED = 70; // pixels per second: slow, so it stays calmer than the player
 
 // Area centres, in tiles from the bottom of the level.
 const AREA_ROW: Record<Area, number> = { field: 0, roofs: 42, sky: 72 };
@@ -46,9 +45,13 @@ interface Layer {
 
 export class Background {
   private layers: Layer[] = [];
-  private skies: Partial<Record<Area, Phaser.GameObjects.Image>> = {};
-  private stars: Phaser.GameObjects.Image;
-  private waterfall: Waterfall;
+  private roofsSky: Phaser.GameObjects.Image;
+  private cloudsSky: Phaser.GameObjects.Image;
+  private night: Phaser.GameObjects.Image[]; // stars and moon
+  private field: (Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite)[] = [];
+  private water: Phaser.GameObjects.TileSprite[] = [];
+  /** The field's three pictures, each with the one in front that hides its lower part. */
+  private hidden: { image: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; solid: number }[] = [];
 
   /**
    * @param worldH level height in pixels; pass 0 for a static backdrop (menu screens),
@@ -61,13 +64,13 @@ export class Background {
     const { w: W } = VIEW;
     const pin = <T extends Phaser.GameObjects.Components.ScrollFactor>(o: T) => o.setScrollFactor(0);
 
-    // One sky per area. The rooftops sky is always solid at the back; the other two fade in over it.
-    // (Field and sky never show together, because the rooftops are always between them.)
-    pin(fit(scene.add.image(0, 0, 'bg-sky-roofs')).setOrigin(0).setDepth(-102));
-    for (const area of ['field', 'sky'] as const)
-      this.skies[area] = pin(fit(scene.add.image(0, 0, `bg-sky-${area}`)).setOrigin(0).setDepth(-101));
-    this.stars = pin(fit(scene.add.image(0, 0, 'bg-stars')).setOrigin(0).setDepth(-99));
-    pin(fit(scene.add.image(W - 200, 108, 'bg-moon')).setDepth(-98)); // clear of the HUD and menu title
+    this.roofsSky = pin(fit(scene.add.image(0, 0, 'bg-sky-roofs')).setOrigin(0).setDepth(-102));
+    this.cloudsSky = pin(fit(scene.add.image(0, 0, 'bg-sky-sky')).setOrigin(0).setDepth(-101));
+    this.night = [
+      pin(fit(scene.add.image(0, 0, 'bg-stars')).setOrigin(0).setDepth(-99)),
+      pin(fit(scene.add.image(W - 200, 108, 'bg-moon')).setDepth(-98)), // clear of the HUD
+    ];
+    this.addField();
 
     LAYERS.forEach((def, i) => {
       // An object with scrollFactor f appears on screen at  worldY - f * cameraScrollY.
@@ -82,27 +85,56 @@ export class Background {
         .setDepth(-90 + i * 2);
       this.layers.push({ def, sprite, offset: 0 });
     });
-    const fallsY = WATERFALL.bottom + WATERFALL.f * this.scrollYForRow(AREA_ROW.field);
-    this.waterfall = new Waterfall(scene, WATERFALL.x, fallsY, WATERFALL.f, -87.5);
 
-    // Cherry petals drifting past the camera, in front of the scenery and behind the level.
+    // A few leaves drifting past the camera, in front of the scenery and behind the level.
     scene.add
-      .particles(0, 0, 'petal', {
+      .particles(0, 0, 'leaf', {
         x: { min: -100, max: W },
         y: -10,
-        speedX: { min: 18, max: 55 },
-        speedY: { min: 22, max: 48 },
-        rotate: { start: 0, end: 540 },
-        scaleX: { min: 0.25, max: 0.55 },
-        scaleY: { min: 0.2, max: 0.5 },
-        alpha: { min: 0.45, max: 0.9 },
-        lifespan: 16000,
-        frequency: 700,
-        advance: 16000,
+        speedX: { min: 14, max: 40 },
+        speedY: { min: 20, max: 40 },
+        rotate: { start: 0, end: 400 },
+        scaleX: { min: 0.35, max: 0.55 },
+        scaleY: { min: 0.25, max: 0.5 },
+        tint: [PALETTE.leafGold, PALETTE.leafBrown],
+        alpha: { min: 0.6, max: 0.9 },
+        lifespan: 18000,
+        frequency: 1500,
+        advance: 18000,
       })
       .setScrollFactor(0)
       .setDepth(-60);
     this.update(0);
+  }
+
+  /** The field: three pictures and the moving water. The level is only a little wider than the screen, so nothing repeats. */
+  private addField(): void {
+    const place = <T extends Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite>(o: T, f: number, depth: number): T => {
+      this.field.push(o.setScrollFactor(f).setDepth(depth));
+      return o;
+    };
+    /** Screen height -> level height, for something with parallax f, with the camera at the bottom of the level. */
+    const y = (onScreen: number, f: number) => onScreen + f * this.scrollYForRow(AREA_ROW.field);
+    const { back, mid, near } = FIELD;
+    const { h: H } = VIEW;
+    const image = (key: string, bottom: number, f: number, depth: number) =>
+      place(fit(this.scene.add.image(0, y(bottom, f), key)).setOrigin(0, 1), f, depth);
+
+    const backImage = image('field-back', H, back.f, -100);
+    for (const { w, top, bottom } of [FALLS.upper, FALLS.lower]) {
+      const strip = this.scene.add
+        .tileSprite(FALLS.x, y(H - top, back.f), w, top - bottom, 'water')
+        .setOrigin(0.5, 0)
+        .setTileScale(w / FALLS.lower.w / RES, 1 / RES); // squeezed to fit the narrow fall
+      this.water.push(place(strip, back.f, -99.5));
+      place(fit(this.scene.add.image(FALLS.x, y(H - bottom, back.f), 'mist')), back.f, -99.4); // also hides where the falls meet
+    }
+    const midImage = image('field-mid', H, mid.f, -97);
+    const nearImage = image('field-near', H, near.f, -96);
+    this.hidden = [
+      { image: backImage, front: midImage, solid: mid.solid },
+      { image: midImage, front: nearImage, solid: near.solid },
+    ];
   }
 
   /** Camera scrollY that centres the view on a row (tiles from the bottom). Menu mode: 0. */
@@ -129,9 +161,19 @@ export class Background {
       if (def.night) sprite.setTint(nightTint(w.roofs));
       sprite.setVisible(weight > 0.01); // skip drawing fully faded layers
     }
-    this.waterfall.update(deltaMs, w.field);
-    for (const area of ['field', 'sky'] as const) this.skies[area]?.setAlpha(w[area]).setVisible(w[area] > 0.01);
-    this.stars.setAlpha(0.4 + 0.6 * w.roofs); // brightest in the middle of the night
+    for (const o of this.field) o.setAlpha(w.field).setVisible(w.field > 0.01);
+    // Don't draw the part of each picture that's hidden behind the next one: it costs time for nothing.
+    // While the field fades out it's see-through, so then everything is needed.
+    const top = (o: Phaser.GameObjects.Image) => o.y - o.displayHeight - o.scrollFactorY * cam.scrollY;
+    for (const { image, front, solid } of this.hidden)
+      image.setCrop(0, 0, image.width, w.field < 1 ? image.height : Math.ceil((top(front) + solid - top(image)) * RES));
+    for (const strip of this.water) strip.tilePositionY = (strip.tilePositionY - (WATER_SPEED * deltaMs * RES) / 1000) % (STREAK_H * RES);
+    // Never draw a sky that's completely covered by another one.
+    this.roofsSky.setVisible(w.roofs > 0.01);
+    this.cloudsSky.setAlpha(w.sky).setVisible(w.sky > 0.01);
+    this.night[0].setAlpha((1 - w.field) * (0.4 + 0.6 * w.roofs));
+    this.night[1].setAlpha(1 - w.field);
+    for (const o of this.night) o.setVisible(w.field < 0.99);
   }
 }
 

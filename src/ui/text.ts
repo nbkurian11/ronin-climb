@@ -24,7 +24,8 @@ export function text(
   color: ColorName = 'moon',
   size: keyof typeof STYLES = 'body',
 ): Phaser.GameObjects.Text {
-  return scene.add
-    .text(x, y, words, { ...STYLES[size], color: css(color), resolution: RES, padding: { x: 4, y: 4 } })
-    .setShadow(0, size === 'title' ? 3 : 1.5, css('ink', 0.75), size === 'title' ? 8 : 3, false, true);
+  const t = scene.add.text(x, y, words, { ...STYLES[size], color: css(color), resolution: RES, padding: { x: 4, y: 4 } });
+  // Light words get a dark shadow. Dark words, used straight on the bright sky, get a soft light glow.
+  if (color === 'ink') return t.setShadow(0, 0, css('sun', 0.9), size === 'title' ? 10 : 5, false, true);
+  return t.setShadow(0, size === 'title' ? 3 : 1.5, css('ink', 0.75), size === 'title' ? 8 : 3, false, true);
 }
