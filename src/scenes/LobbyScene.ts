@@ -32,7 +32,8 @@ export class LobbyScene extends Phaser.Scene {
     super('Lobby');
   }
 
-  create(): void {
+  /** @param client a room you're already in, when coming back from a race */
+  create({ client }: { client?: RaceClient }): void {
     const cx = VIEW.w / 2;
     useView(this);
     this.background = new Background(this);
@@ -46,7 +47,8 @@ export class LobbyScene extends Phaser.Scene {
       else if (e.code === 'Enter' || e.code === 'Space') this.confirm();
       else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) void this.copyLink();
     });
-    this.join(roomFromLink());
+    if (client) this.use(client);
+    else this.join(roomFromLink());
   }
 
   update(_time: number, delta: number): void {
@@ -58,7 +60,11 @@ export class LobbyScene extends Phaser.Scene {
     if (!url) return void this.scene.start('Menu');
     this.copied = false;
     if (room !== undefined && !isRoomCode(room)) return this.show([[PROBLEMS['not-found'], 'moon'], ['Enter  make a new room      Esc  menu', 'stoneLight']]);
-    const client = new RaceClient(url, room);
+    this.use(new RaceClient(url, room));
+  }
+
+  private use(client: RaceClient): void {
+    this.copied = false;
     this.client = client;
     const stop = client.onChange(() => this.refresh());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
@@ -77,7 +83,7 @@ export class LobbyScene extends Phaser.Scene {
     }
     if (!room) return this.show([['Connecting...', 'moon'], ['', 'moon'], ['Esc  menu', 'stoneLight']]);
     showRoomInAddress(room.room);
-    if (room.startAt !== null) return void this.scene.start('Game', { race: this.client });
+    if (room.startAt !== null && !room.result) return void this.scene.start('Game', { race: this.client });
     if (room.rival === 'none') {
       return this.show([
         [`Room ${room.room}`, 'gold'],

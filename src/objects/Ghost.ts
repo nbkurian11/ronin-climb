@@ -24,6 +24,12 @@ export class Ghost extends Phaser.GameObjects.Sprite {
     this.label = text(scene, 0, 0, name).setOrigin(0.5, 1).setScale(0.75).setDepth(3).setAlpha(0.8).setVisible(false);
   }
 
+  /** Change the name above it, and fade it when that player isn't there. */
+  describe(name: string, away: boolean): void {
+    this.label.setText(name);
+    this.setAlpha(away ? 0.3 : 0.65);
+  }
+
   show(t: number): void {
     const now = this.source.at(t);
     this.setVisible(now !== undefined);

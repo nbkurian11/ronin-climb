@@ -7,6 +7,7 @@ import { PALETTE } from '../config/palette';
 import { Ghost } from '../objects/Ghost';
 import { Pacer } from '../replay/pacer';
 import type { Hud } from '../ui/Hud';
+import { formatTime } from '../util/time';
 
 /**
  * Everything GameScene does differently in an online race. The scene makes one of these
@@ -16,6 +17,9 @@ export class RaceMode {
   private startAt: number | null;
   private shown = '';
   private pacer = new Pacer();
+  private mine: Snapshot | undefined; // your finish
+  private rivalDone = false;
+  private rivalLeft = false;
   readonly rival: Ghost;
 
   constructor(
@@ -31,7 +35,7 @@ export class RaceMode {
 
   /** Milliseconds since "go". It follows the real clock, so it runs even if the game stutters. */
   get time(): number {
-    return this.client.raceTime() ?? 0;
+    return this.startAt === null ? 0 : this.client.clock.since(this.startAt);
   }
 
   /** Call every frame until the race starts. */
@@ -49,6 +53,48 @@ export class RaceMode {
     if (this.pacer.due(me.t)) this.client.sendPosition(me);
   }
 
+  /** You're at the gate. */
+  finished(me: Snapshot): void {
+    this.mine = me;
+    this.client.sendFinish(me);
+    // Send it again until the server confirms, in case the connection drops right now.
+    const again = this.scene.time.addEvent({
+      delay: 2000,
+      loop: true,
+      callback: () => (this.confirmed ? again.remove() : this.client.sendFinish(me)),
+    });
+    this.showResults();
+  }
+
+  /** Enter on the results screen. */
+  rematch(): void {
+    const { room } = this.client;
+    if (!room || room.rival === 'none') this.scene.scene.start('Lobby', { client: room && this.client });
+    else if (room.result) this.client.ready();
+  }
+
+  private get confirmed(): boolean {
+    const { room } = this.client;
+    return !room || room.result !== null || room.times[room.you] !== null;
+  }
+
+  private showResults(): void {
+    const { room } = this.client;
+    if (!this.mine) return;
+    const time = formatTime(this.mine.t);
+    if (!room) return this.hud.raceResult('Finished', time, 'The connection was lost.', 'Enter  lobby      Esc  menu');
+    const rivalSeat = room.you === 0 ? 1 : 0;
+    const theirs = room.times[rivalSeat];
+    if (!room.result) {
+      return this.hud.raceResult('Finished', time, theirs === null ? 'Your friend is still climbing...' : 'Checking times...', 'Esc  leave');
+    }
+    const { winner } = room.result;
+    const title = winner === 'draw' ? 'A draw!' : winner === room.you ? 'You win!' : 'Friend wins';
+    const gap = theirs === null ? 'Your friend did not finish.' : `Friend ${formatTime(theirs)}      ${(Math.abs(this.mine.t - theirs) / 1000).toFixed(2)} s apart`;
+    const next = room.rival === 'none' ? 'Enter  lobby' : room.ready[room.you] ? 'Waiting for your friend...' : room.ready[rivalSeat] ? 'Enter  accept the rematch' : 'Enter  rematch';
+    this.hud.raceResult(title, time, gap, `${next}      Esc  leave`);
+  }
+
   leave(): void {
     this.client.leave();
     showRoomInAddress(undefined);
@@ -59,7 +105,22 @@ export class RaceMode {
     const { room } = this.client;
     if (room && room.startAt !== null && room.startAt !== this.startAt) {
       this.scene.scene.stop('Pause');
-      this.scene.scene.restart({ race: this.client });
+      return void this.scene.scene.restart({ race: this.client });
+    }
+    if (this.mine) return this.showResults();
+    if (room && room.startAt === null) {
+      // Your friend left during the countdown, so the race is off.
+      this.scene.scene.stop('Pause');
+      return void this.scene.scene.start('Lobby', { client: this.client });
+    }
+    if (room?.rival === 'none' && !this.rivalLeft) {
+      this.rivalLeft = true;
+      this.rival.describe('Friend (left)', true);
+      this.hud.flash('Your friend left. You can finish alone.');
+    }
+    if (room && room.times[room.you === 0 ? 1 : 0] !== null && !this.rivalDone) {
+      this.rivalDone = true;
+      this.hud.flash('Your friend finished!');
     }
   }
 }

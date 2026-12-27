@@ -50,6 +50,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private background!: Background;
   private restartKey!: Phaser.Input.Keyboard.Key;
+  private enterKey!: Phaser.Input.Keyboard.Key;
   private pauseKey!: Phaser.Input.Keyboard.Key;
 
   constructor() {
@@ -201,6 +202,7 @@ export class GameScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     this.restartKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+    this.enterKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.pauseKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     // Keys released while paused never send their 'up' event to this scene,
     // so forget all key states when we come back.
@@ -215,6 +217,7 @@ export class GameScene extends Phaser.Scene {
     // These work at any time, including on the win screen.
     if (Phaser.Input.Keyboard.JustDown(this.restartKey) && !this.race) return void this.scene.restart();
     if (Phaser.Input.Keyboard.JustDown(this.pauseKey) && this.controls.enabled) {
+      if (this.race && this.won) return this.race.leave();
       if (this.race) return void this.scene.launch('Pause', { race: this.race }); // a race can't be paused
       if (this.won) return void this.scene.start('Menu');
       this.scene.launch('Pause', {}); // run the pause screen on top...
@@ -230,6 +233,7 @@ export class GameScene extends Phaser.Scene {
     this.ghostMs += delta;
     this.ghost?.show(this.race ? this.race.time : this.ghostMs);
     if (this.won) {
+      if (this.race && Phaser.Input.Keyboard.JustDown(this.enterKey)) this.race.rematch();
       this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
       return;
     }
@@ -283,6 +287,11 @@ export class GameScene extends Phaser.Scene {
     this.won = true;
     this.player.rest();
     sfx.win();
+    if (this.race) {
+      this.elapsedMs = Math.round(this.elapsedMs); // as it's sent, so every place shows the same time
+      this.hud.update(this.elapsedMs, this.player.y, this.ghost?.y);
+      return this.race.finished({ ...this.snapshot(), y: this.finishY }); // kept apart from your own best times
+    }
 
     const best = loadBest();
     const isNewBest = best === null || this.elapsedMs < best;

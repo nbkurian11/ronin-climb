@@ -51,6 +51,10 @@ export class RaceClient {
     if ((this.socket?.bufferedAmount ?? 0) < MAX_UNSENT_BYTES) this.send({ type: 'pos', s: pack(s) });
   }
 
+  sendFinish(s: Snapshot): void {
+    this.send({ type: 'finish', s: pack(s) });
+  }
+
   ready(): void {
     this.send({ type: 'ready' });
   }

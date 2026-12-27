@@ -26,6 +26,6 @@ export class BootScene extends Phaser.Scene {
   update(): void {
     // Textures are ready; move on to the start screen, or straight to the room in a race link.
     document.getElementById('loading')?.remove();
-    this.scene.start(roomFromLink() && raceServerUrl() ? 'Lobby' : 'Menu');
+    this.scene.start(roomFromLink() && raceServerUrl() ? 'Lobby' : 'Menu', {});
   }
 }

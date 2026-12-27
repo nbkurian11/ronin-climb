@@ -35,6 +35,23 @@ function pair() {
   return { a, b: guest(a.state.room) };
 }
 
+/** Two players, just after "go". */
+function racing() {
+  const p = pair();
+  p.a.says({ type: 'ready' });
+  p.b.says({ type: 'ready' });
+  now += LIMITS.countdownMs;
+  return p;
+}
+
+/** Climb to the gate at top speed, then finish at time t. */
+function climb(p: FakePlayer, t: number) {
+  const startAt = p.state.startAt!;
+  now = Math.max(now, startAt + t);
+  p.says({ type: 'pos', s: [t - 100, 1050, 230, 5] });
+  return p.says({ type: 'finish', s: [t, 1072, 204, 1] });
+}
+
 beforeEach(() => {
   now = 1_000_000;
   rooms = new Rooms(() => now);
@@ -144,13 +161,6 @@ describe('the countdown', () => {
 describe('movement', () => {
   const START_X = 80;
   const START_Y = 2764;
-  function racing() {
-    const p = pair();
-    p.a.says({ type: 'ready' });
-    p.b.says({ type: 'ready' });
-    now += LIMITS.countdownMs;
-    return p;
-  }
   const walk = (p: FakePlayer, t: number, x: number, y = START_Y, look = 3) => p.says({ type: 'pos', s: [t, x, y, look] });
   const heard = (p: FakePlayer) => p.inbox.filter((m) => m.type === 'pos').length;
 
@@ -196,6 +206,90 @@ describe('movement', () => {
     walk(a, 1000, 900, 2300);
     walk(a, 1050, START_X, START_Y);
     expect(heard(b)).toBe(2);
+  });
+});
+
+describe('finishing', () => {
+  it('waits for the second player, then names the faster one the winner', () => {
+    const { a, b } = racing();
+    climb(a, 41_000);
+    expect(b.state).toMatchObject({ times: [41_000, null], result: null });
+    climb(b, 43_500);
+    expect(a.state).toMatchObject({ times: [41_000, 43_500], result: { winner: 0 } });
+    expect(b.state.result).toEqual({ winner: 0 });
+  });
+  it('goes by race time, not by whose message arrives first', () => {
+    const { a, b } = racing();
+    now += 42_000;
+    climb(a, 41_000);
+    climb(b, 40_900); // was faster, but on a slower connection
+    expect(a.state.result).toEqual({ winner: 1 });
+  });
+  it('can be a draw', () => {
+    const { a, b } = racing();
+    climb(a, 41_000);
+    climb(b, 41_000);
+    expect(a.state.result).toEqual({ winner: 'draw' });
+  });
+  it.each([
+    ['away from the gate', [20_000, 80, 2764, 1]],
+    ['impossibly early', [500, 1072, 204, 1]],
+  ] as const)('is refused %s', (_name, s) => {
+    const { a } = racing();
+    now += 20_000;
+    a.says({ type: 'finish', s: [...s] });
+    expect(a.last('room')!.times).toEqual([null, null]);
+  });
+  it('counts only the first finish', () => {
+    const { a, b } = racing();
+    climb(a, 41_000);
+    a.says({ type: 'finish', s: [41_050, 1072, 204, 1] });
+    climb(b, 42_000);
+    expect(a.state.times[0]).toBe(41_000);
+  });
+  it('ends 3 minutes after the first finish, for a player who gave up', () => {
+    const { a } = racing();
+    climb(a, 41_000);
+    now += 3 * 60_000 + 1000;
+    rooms.tick();
+    expect(a.state).toMatchObject({ times: [41_000, null], result: { winner: 0 } });
+  });
+  it('allows a rematch, with a clean slate', () => {
+    const { a, b } = racing();
+    climb(a, 41_000);
+    climb(b, 42_000);
+    a.says({ type: 'ready' });
+    b.says({ type: 'ready' });
+    expect(a.state).toMatchObject({ startAt: now + LIMITS.countdownMs, times: [null, null], result: null });
+  });
+  it('lets the one who stays finish alone and win', () => {
+    const { a, b } = racing();
+    now += 10_000;
+    b.says({ type: 'leave' });
+    expect(a.state).toMatchObject({ rival: 'none', result: null });
+    climb(a, 45_000);
+    expect(a.state.result).toEqual({ winner: 0 });
+  });
+  it('still counts a finished player who then leaves', () => {
+    const { a, b } = racing();
+    climb(b, 41_000);
+    b.says({ type: 'leave' });
+    climb(a, 45_000);
+    expect(a.state.result).toEqual({ winner: 1 });
+  });
+  it('keeps the result on screen when the other player leaves', () => {
+    const { a, b } = racing();
+    climb(a, 41_000);
+    climb(b, 42_000);
+    b.says({ type: 'leave' });
+    expect(a.state).toMatchObject({ rival: 'none', times: [41_000, 42_000], result: { winner: 0 } });
+  });
+  it('keeps newcomers out until the race is over', () => {
+    const { a, b } = racing();
+    b.says({ type: 'leave' });
+    expect(guest(a.state.room).closed).toBe('full');
+    climb(a, 45_000);
+    expect(guest(a.state.room).state.rival).toBe('here');
   });
 });
 

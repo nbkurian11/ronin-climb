@@ -87,7 +87,25 @@ export class Hud {
   flash(message: string): void {
     const W = VIEW.w;
     const t = pin(text(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
-    this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
+    this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: Math.max(600, message.length * 45), duration: 500, onComplete: () => t.destroy() });
+  }
+
+  private results: { box: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.Text[] } | undefined;
+
+  /** The end of a race. Call it again to change the words. */
+  raceResult(title: string, time: string, detail: string, keys: string): void {
+    const s = this.scene;
+    const y = (VIEW.h - 262) / 2;
+    this.results ??= {
+      box: pin(panel(s, (VIEW.w - 500) / 2, y, 500, 262, 0.85)),
+      lines: [
+        text(s, VIEW.w / 2, y + 16, '', 'gold', 'title'),
+        text(s, VIEW.w / 2, y + 90, '', 'moon', 'title'),
+        text(s, VIEW.w / 2, y + 170, ''),
+        text(s, VIEW.w / 2, y + 214, '', 'stoneLight'),
+      ].map((t) => pin(t.setOrigin(0.5, 0))),
+    };
+    [title, time, detail, keys].forEach((words, i) => this.results!.lines[i].setText(words));
   }
 
   showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): void {

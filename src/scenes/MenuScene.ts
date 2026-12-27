@@ -48,7 +48,7 @@ export class MenuScene extends Phaser.Scene {
     panel(this, cxL, 341, cw, raceServerUrl() ? 134 : 112);
     new MenuList(this, cx - 44, 348, [
       { label: () => 'Start', action: () => this.scene.start('Game', {}) },
-      ...(raceServerUrl() ? [{ label: () => 'Race a friend', action: () => this.scene.start('Lobby') }] : []),
+      ...(raceServerUrl() ? [{ label: () => 'Race a friend', action: () => this.scene.start('Lobby', {}) }] : []),
       { label: () => `Ghost: ${settings.ghost ? 'on' : 'off'}`, action: () => settings.toggle('ghost') },
       { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
       { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggle('shake') },
