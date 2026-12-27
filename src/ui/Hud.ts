@@ -83,6 +83,14 @@ export class Hud {
     if (last) this.scene.tweens.add({ targets: t, alpha: 0, delay: 350, duration: 350, onComplete: () => t.destroy() });
   }
 
+  private note?: Phaser.GameObjects.Text;
+
+  /** A message that stays until it's changed. '' removes it. */
+  status(message: string): void {
+    this.note ??= pin(text(this.scene, VIEW.w / 2, 24, '', 'gold').setOrigin(0.5));
+    this.note.setText(message);
+  }
+
   /** Briefly show a message under the top of the screen. */
   flash(message: string): void {
     const W = VIEW.w;

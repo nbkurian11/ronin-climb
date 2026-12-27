@@ -44,9 +44,11 @@ export async function startServer({ port, allowedOrigins }: ServerOptions) {
     const send = (m: ServerMessage) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
     };
+    let thrownOut = false;
     const connection: Connection = {
       send,
       close(code) {
+        thrownOut = true;
         send({ type: 'error', code });
         ws.close(4000, code);
       },
@@ -79,11 +81,16 @@ export async function startServer({ port, allowedOrigins }: ServerOptions) {
       if (!rooms.has(connection)) ws.close(4001, 'idle');
     }, LOBBY_TIMEOUT_MS);
 
-    ws.on('error', () => ws.terminate()); // e.g. a message over the size limit
+    ws.on('error', (e: NodeJS.ErrnoException) => {
+      // The ws library's own errors mean broken rules, like a message over the size limit.
+      // Anything else is just a bad connection, and that player may come back.
+      if (e.code?.startsWith('WS_ERR')) thrownOut = true;
+      ws.terminate();
+    });
     ws.on('close', () => {
       clearInterval(heartbeat);
       clearTimeout(lobbyTimer);
-      rooms.disconnected(connection);
+      rooms.disconnected(connection, thrownOut);
     });
   }
 

@@ -13,6 +13,11 @@ export class ServerClock {
     if (this.samples.length > 10) this.samples.shift();
   }
 
+  /** False until the first reply, when we don't know the server's time at all. */
+  get matched(): boolean {
+    return this.samples.length > 0;
+  }
+
   /** Latest ping in ms, for showing on screen. */
   get ping(): number | undefined {
     return this.samples[this.samples.length - 1]?.roundTrip;

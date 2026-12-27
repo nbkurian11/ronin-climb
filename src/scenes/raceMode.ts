@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
-import type { RaceClient } from '../net/raceClient';
+import type { Problem, RaceClient } from '../net/raceClient';
 import { showRoomInAddress } from '../net/serverUrl';
 import type { Snapshot } from '../../shared/snapshot';
 import { PALETTE } from '../config/palette';
@@ -8,6 +8,13 @@ import { Ghost } from '../objects/Ghost';
 import { Pacer } from '../replay/pacer';
 import type { Hud } from '../ui/Hud';
 import { formatTime } from '../util/time';
+
+/** Said when there's no way back into the race. You can always keep climbing. */
+const LOST: Partial<Record<Problem, string>> = {
+  offline: 'Connection lost. You can still finish your climb.',
+  'lost-place': 'You were gone too long to rejoin. You can still finish your climb.',
+  replaced: 'This race was opened in another window.',
+};
 
 /**
  * Everything GameScene does differently in an online race. The scene makes one of these
@@ -31,6 +38,7 @@ export class RaceMode {
     this.rival = new Ghost(scene, client.rival, PALETTE.petal, 'Friend');
     const stop = client.onChange(() => this.roomChanged());
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+    this.roomChanged(); // after a refresh, the other player may already be away or finished
   }
 
   /** Milliseconds since "go". It follows the real clock, so it runs even if the game stutters. */
@@ -40,6 +48,7 @@ export class RaceMode {
 
   /** Call every frame until the race starts. */
   countDown(): void {
+    if (this.time > 1000) return; // came back to a race that's already going
     const label = this.time < 0 ? String(Math.min(3, Math.ceil(-this.time / 1000))) : 'Go!';
     if (label === this.shown) return;
     this.shown = label;
@@ -107,6 +116,8 @@ export class RaceMode {
       this.scene.scene.stop('Pause');
       return void this.scene.scene.restart({ race: this.client });
     }
+    this.hud.status(this.client.reconnecting ? 'Connection lost. Reconnecting...' : room ? '' : LOST[this.client.problem ?? 'offline'] ?? LOST.offline!);
+    if (room && room.rival !== 'none') this.rival.describe(room.rival === 'away' ? 'Friend (connection lost)' : 'Friend', room.rival === 'away');
     if (this.mine) return this.showResults();
     if (room && room.startAt === null) {
       // Your friend left during the countdown, so the race is off.

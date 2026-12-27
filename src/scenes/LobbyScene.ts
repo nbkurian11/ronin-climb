@@ -7,6 +7,7 @@ import { RaceClient, type Problem } from '../net/raceClient';
 import { raceServerUrl, roomFromLink, showRoomInAddress } from '../net/serverUrl';
 import { panel } from '../ui/panel';
 import { text } from '../ui/text';
+import { formatTime } from '../util/time';
 import { Background } from '../world/Background';
 
 const PROBLEMS: Record<Problem, string> = {
@@ -17,6 +18,7 @@ const PROBLEMS: Record<Problem, string> = {
   busy: 'The server is full right now. Try again in a few minutes.',
   'bad-message': 'Something went wrong with the connection.',
   'too-fast': 'Something went wrong with the connection.',
+  'lost-place': 'You were gone too long, so your place was given up.',
   replaced: 'This race was opened in another window.',
 };
 const LINES = 6;
@@ -72,7 +74,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    const { room, problem } = this.client!;
+    const { room, problem, reconnecting, clock } = this.client!;
     if (problem) {
       return this.show([
         [PROBLEMS[problem], 'moon'],
@@ -81,9 +83,14 @@ export class LobbyScene extends Phaser.Scene {
         [`Enter  ${problem === 'offline' ? 'try again' : 'make a new room'}      Esc  menu`, 'stoneLight'],
       ]);
     }
-    if (!room) return this.show([['Connecting...', 'moon'], ['', 'moon'], ['Esc  menu', 'stoneLight']]);
+    if (!room || reconnecting || !clock.matched) return this.show([['Connecting...', 'moon'], ['', 'moon'], ['Esc  menu', 'stoneLight']]);
     showRoomInAddress(room.room);
-    if (room.startAt !== null && !room.result) return void this.scene.start('Game', { race: this.client });
+    const finished = room.times[room.you];
+    if (room.startAt !== null && !room.result) {
+      // Only after refreshing the page once you've finished: nothing left to do but wait.
+      if (finished !== null) return this.show([[`You finished in ${formatTime(finished)}`, 'gold'], ['Your friend is still climbing...', 'moon'], ['', 'moon'], ['Esc  leave', 'stoneLight']]);
+      return void this.scene.start('Game', { race: this.client });
+    }
     if (room.rival === 'none') {
       return this.show([
         [`Room ${room.room}`, 'gold'],
@@ -94,6 +101,7 @@ export class LobbyScene extends Phaser.Scene {
         ['Esc  leave', 'stoneLight'],
       ]);
     }
+    if (room.rival === 'away') return this.show([[`Room ${room.room}`, 'gold'], ["Your friend's connection dropped.", 'moon'], ['Waiting for them to come back...', 'moon'], ['', 'moon'], ['Esc  leave', 'stoneLight']]);
     const mine = room.ready[room.you];
     const theirs = room.ready[room.you === 0 ? 1 : 0];
     this.show([

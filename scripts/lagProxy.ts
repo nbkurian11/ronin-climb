@@ -11,10 +11,12 @@ import { fileURLToPath } from 'node:url';
 export async function startLagProxy(options: { port: number; target: number; delay: number; wobble?: number }) {
   const sockets = new Set<Socket>();
   let blocked = false;
+  let silent = false;
 
   const pipeLate = (from: Socket, to: Socket) => {
     let free = 0; // never let a later piece overtake an earlier one
     from.on('data', (data) => {
+      if (silent) return;
       const at = Math.max(free, performance.now() + options.delay + Math.random() * (options.wobble ?? 0));
       free = at;
       setTimeout(() => to.writable && to.write(data), Math.max(0, at - performance.now()));
@@ -42,7 +44,12 @@ export async function startLagProxy(options: { port: number; target: number; del
       blocked = true;
       for (const s of sockets) s.destroy();
     },
+    /** Lose everything without closing anything, like walking out of range. Only new connections recover. */
+    goSilent() {
+      silent = true;
+    },
     unblock() {
+      silent = false;
       blocked = false;
     },
     stop() {

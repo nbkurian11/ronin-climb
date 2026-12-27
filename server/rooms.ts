@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
-  LIMITS, PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS, unpack,
+  LIMITS, PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS, pack, unpack,
   type ClientMessage, type ErrorCode, type PackedSnapshot, type RivalState, type RoomState, type Seat, type ServerMessage,
 } from '../shared/protocol.ts';
 import type { Snapshot } from '../shared/snapshot.ts';
@@ -17,7 +17,10 @@ export interface Connection {
 
 interface Player {
   token: string;
+  /** null while their connection is lost. */
   connection: Connection | null;
+  /** Server time when it was lost. */
+  awaySince: number;
   ready: boolean;
   /** Where they were last, if they've moved in this race. */
   last: Snapshot | null;
@@ -71,6 +74,7 @@ export class Rooms {
     if (!at) {
       if (m.type === 'create') this.create(from);
       else if (m.type === 'join') this.join(from, m.room);
+      else if (m.type === 'resume') this.resume(from, m.room, m.token);
       return; // anything else makes no sense outside a room
     }
     at.room.lastActive = this.now();
@@ -80,15 +84,29 @@ export class Rooms {
     else if (m.type === 'finish') this.finish(at.room, at.seat, m.s);
   }
 
-  /** The connection is gone, for whatever reason. */
-  disconnected(connection: Connection): void {
+  /**
+   * The connection is gone. Their seat is kept for a while in case they come back,
+   * unless it's `forGood`, which is for people we threw out.
+   */
+  disconnected(connection: Connection, forGood = false): void {
     const at = this.where.get(connection);
-    if (at) this.remove(at.room, at.seat);
+    if (!at) return;
+    if (forGood) return this.remove(at.room, at.seat);
+    this.where.delete(connection);
+    const player = at.room.players[at.seat]!;
+    player.connection = null;
+    player.awaySince = this.now();
+    player.ready = false;
+    this.announce(at.room);
   }
 
   /** Call a few times a second. Everything that happens because time passed is in here. */
   tick(): void {
     for (const room of this.rooms.values()) {
+      for (const seat of SEATS) {
+        const player = room.players[seat];
+        if (player && !player.connection && this.now() - player.awaySince > LIMITS.reconnectMs) this.remove(room, seat);
+      }
       if (isRacing(room)) {
         const raceTime = this.now() - room.startAt!;
         const first = Math.min(...room.times.map((t) => t ?? Infinity));
@@ -117,9 +135,26 @@ export class Rooms {
     this.sit(from, room, seat);
   }
 
+  /** Come back to a seat after a dropped connection or a refreshed page. */
+  private resume(from: Connection, code: string, token: string): void {
+    const room = this.rooms.get(code);
+    const seat = SEATS.find((s) => room?.players[s]?.token === token);
+    if (!room || seat === undefined) return from.close('not-found');
+    const player = room.players[seat]!;
+    const old = player.connection; // still there if we hadn't noticed the drop yet
+    if (old) this.where.delete(old);
+    player.connection = from;
+    this.where.set(from, { room, seat });
+    old?.close('replaced');
+    from.send({ type: 'welcome', room: room.code, token });
+    this.announce(room);
+    const rival = room.players[other(seat)];
+    if (isRacing(room) && rival?.last) from.send({ type: 'pos', s: pack(rival.last) });
+  }
+
   private sit(from: Connection, room: Room, seat: Seat): void {
     const token = randomBytes(16).toString('base64url'); // 22 characters, impossible to guess
-    room.players[seat] = { token, connection: from, ready: false, last: null };
+    room.players[seat] = { token, connection: from, awaySince: 0, ready: false, last: null };
     room.lastActive = this.now();
     this.where.set(from, { room, seat });
     from.send({ type: 'welcome', room: room.code, token });

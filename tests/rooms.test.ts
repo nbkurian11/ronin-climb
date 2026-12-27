@@ -14,7 +14,7 @@ class FakePlayer implements Connection {
   }
   close(code: string) {
     this.closed = code;
-    rooms.disconnected(this); // the real server does this when the socket shuts
+    rooms.disconnected(this, true); // the real server does this when the socket shuts
   }
   says(m: ClientMessage) {
     rooms.handle(this, m);
@@ -290,6 +290,78 @@ describe('finishing', () => {
     expect(guest(a.state.room).closed).toBe('full');
     climb(a, 45_000);
     expect(guest(a.state.room).state.rival).toBe('here');
+  });
+});
+
+describe('dropping out and coming back', () => {
+  const drop = (p: FakePlayer) => rooms.disconnected(p);
+  const back = (p: FakePlayer) => new FakePlayer().says({ type: 'resume', v, room: p.state.room, token: p.last('welcome')!.token });
+
+  it('keeps the seat, and tells the other player', () => {
+    const { a, b } = racing();
+    drop(b);
+    expect(a.state).toMatchObject({ rival: 'away', result: null });
+    now += LIMITS.reconnectMs - 1000;
+    rooms.tick();
+    const b2 = back(b);
+    expect(b2.state).toMatchObject({ you: 1, rival: 'here', startAt: a.state.startAt });
+    expect(a.state.rival).toBe('here');
+  });
+  it('gives the seat up after 15 seconds, and the one who stayed can still win', () => {
+    const { a, b } = racing();
+    drop(b);
+    now += LIMITS.reconnectMs + 1;
+    rooms.tick();
+    expect(a.state.rival).toBe('none');
+    expect(back(b).closed).toBe('not-found');
+    climb(a, 45_000);
+    expect(a.state.result).toEqual({ winner: 0 });
+  });
+  it('waits for a dropped player before naming a winner', () => {
+    const { a, b } = racing();
+    now += 40_000;
+    drop(b);
+    climb(a, 41_000);
+    expect(a.state.result).toBeNull();
+    const b2 = back(b);
+    climb(b2, 40_500); // reached the gate while offline, reports it now
+    expect(a.state.result).toEqual({ winner: 1 });
+  });
+  it('needs the right token', () => {
+    const { a, b } = racing();
+    drop(b);
+    const thief = new FakePlayer().says({ type: 'resume', v, room: a.state.room, token: 'x'.repeat(22) });
+    expect(thief.closed).toBe('not-found');
+    expect(a.state.rival).toBe('away');
+  });
+  it('replaces an old connection the server still thought was alive', () => {
+    const { a, b } = racing();
+    const b2 = back(b);
+    expect(b.closed).toBe('replaced');
+    expect(b2.state.you).toBe(1);
+    expect(a.state.rival).toBe('here');
+  });
+  it('does not start a race against someone who is away', () => {
+    const { a, b } = pair();
+    b.says({ type: 'ready' });
+    drop(b);
+    a.says({ type: 'ready' });
+    expect(a.state.startAt).toBeNull();
+  });
+  it('shows a returning player where the other one is', () => {
+    const { a, b } = racing();
+    now += 100;
+    a.says({ type: 'pos', s: [100, 110, 2764, 3] });
+    drop(b);
+    expect(back(b).last('pos')!.s).toEqual([100, 110, 2764, 3]);
+  });
+  it('deletes the room if nobody comes back', () => {
+    const { a, b } = racing();
+    drop(a);
+    drop(b);
+    now += LIMITS.reconnectMs + 1;
+    rooms.tick();
+    expect(rooms.count).toBe(0);
   });
 });
 

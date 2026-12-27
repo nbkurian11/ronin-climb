@@ -1,36 +1,53 @@
-import { ServerClock } from './serverClock';
 import { LiveSource } from './liveSource';
 import { pack, PROTOCOL_VERSION, unpack, type ClientMessage, type ErrorCode, type RoomState, type ServerMessage } from '../../shared/protocol';
 import type { Snapshot } from '../../shared/snapshot';
+import { ServerClock } from './serverClock';
 
-/** Why we're not in a room: something the server said, or no server at all. */
-export type Problem = ErrorCode | 'offline';
+/** Why we're not in a room: something the server said, no server at all, or gone for too long. */
+export type Problem = ErrorCode | 'offline' | 'lost-place';
 
-/** Give up on a first connection after this long. */
+/** Give up on one attempt to connect after this long. */
 const CONNECT_TIMEOUT_MS = 10_000;
+const RECONNECT_TIMEOUT_MS = 3_000;
+const RETRY_EVERY_MS = 1_000;
+/**
+ * Stop trying to come back after this long. The server keeps the seat for 15 seconds, but
+ * it can take up to 10 to notice we've gone, so trying a bit longer is worth it.
+ */
+const GIVE_UP_MS = 30_000;
+/** A ping unanswered for this long means the connection is dead, even if nobody said so. */
+const SILENCE_MS = 3_500;
 const MAX_UNSENT_BYTES = 2_000;
 
 /**
  * One player's connection to a race room. It knows nothing about Phaser: scenes read its
- * fields and get told when something changed.
+ * fields and get told when something changed. If the connection drops, it keeps trying to
+ * get the same seat back.
  */
 export class RaceClient {
   room: RoomState | undefined;
   problem: Problem | undefined;
+  /** True while the connection is gone and we're trying to get it back. */
+  reconnecting = false;
   readonly clock = new ServerClock();
   /** The other player's movement in this race. */
   rival = new LiveSource();
 
   private socket: WebSocket | undefined;
+  private token: string | undefined;
   private listeners = new Set<() => void>();
-  private left = false;
+  private done = false; // left, or failed for good
+  private droppedAt: number | undefined;
+  private unansweredSince: number | undefined;
   private pinger: ReturnType<typeof setTimeout> | undefined;
+  private retry: ReturnType<typeof setTimeout> | undefined;
 
-  /** @param join room to join; leave it out to make a new one */
+  /** @param code room to join; leave it out to make a new one */
   constructor(
     private url: string,
-    private join?: string,
+    private code?: string,
   ) {
+    this.token = code && loadSeat(code); // set if this page was refreshed during a race
     this.connect();
   }
 
@@ -60,61 +77,141 @@ export class RaceClient {
   }
 
   leave(): void {
-    if (this.left) return;
+    if (this.done) return;
     this.send({ type: 'leave' });
-    this.left = true;
-    clearTimeout(this.pinger);
-    this.socket?.close();
+    this.stop();
     this.listeners.clear();
   }
 
   private connect(): void {
     const socket = new WebSocket(this.url);
     this.socket = socket;
-    const timeout = setTimeout(() => socket.close(), CONNECT_TIMEOUT_MS);
+    const timeout = setTimeout(() => this.dropped(socket), this.reconnecting ? RECONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS);
     socket.onopen = () => {
       clearTimeout(timeout);
       const v = PROTOCOL_VERSION;
-      this.send(this.join ? { type: 'join', v, room: this.join } : { type: 'create', v });
+      if (this.code && this.token) this.send({ type: 'resume', v, room: this.code, token: this.token });
+      else this.send(this.code ? { type: 'join', v, room: this.code } : { type: 'create', v });
+      this.unansweredSince = undefined;
       this.ping(5);
     };
-    socket.onmessage = (e) => this.receive(JSON.parse(String(e.data)) as ServerMessage);
+    socket.onmessage = (e) => {
+      if (this.socket === socket) this.receive(JSON.parse(String(e.data)) as ServerMessage);
+    };
     socket.onclose = () => {
       clearTimeout(timeout);
-      clearTimeout(this.pinger);
-      if (this.left || this.socket !== socket) return;
-      this.fail(this.problem ?? 'offline');
+      this.dropped(socket);
     };
   }
 
   private receive(m: ServerMessage): void {
-    if (m.type === 'pong') return this.clock.learn(m.t, m.now, performance.now());
-    if (m.type === 'pos') return this.rival.add(unpack(m.s), this.raceTime() ?? 0);
-    if (m.type === 'room') {
-      if (m.startAt !== this.room?.startAt) this.rival = new LiveSource(); // a new race
-      this.room = m;
+    switch (m.type) {
+      case 'pos':
+        return this.rival.add(unpack(m.s), this.raceTime() ?? 0);
+      case 'pong': {
+        const first = !this.clock.matched;
+        this.unansweredSince = undefined;
+        this.clock.learn(m.t, m.now, performance.now());
+        if (first) this.changed();
+        return;
+      }
+      case 'welcome':
+        this.code = m.room;
+        this.token = m.token;
+        saveSeat(m.room, m.token);
+        this.reconnecting = false;
+        this.droppedAt = undefined;
+        return;
+      case 'room':
+        if (m.startAt !== this.room?.startAt) this.rival = new LiveSource(); // a new race
+        this.room = m;
+        return this.changed();
+      case 'error':
+        if (m.code !== 'not-found' || !this.token) return this.fail(m.code);
+        if (this.room) return this.fail('lost-place');
+        // The page was refreshed too late to get the old seat back, so join like anyone else.
+        this.token = undefined;
+        this.disconnect();
+        return this.connect();
     }
-    else if (m.type === 'error') return this.fail(m.code);
-    this.changed();
-  }
-
-  /** A few quick pings to match clocks early, then one every 2 seconds. */
-  private ping(quick: number): void {
-    this.send({ type: 'ping', t: performance.now() });
-    this.pinger = setTimeout(() => this.ping(quick - 1), quick > 0 ? 200 : 2000);
   }
 
   private send(m: ClientMessage): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m));
   }
 
+  /** A few quick pings to match clocks early, then one a second. */
+  private ping(quick: number): void {
+    const now = performance.now();
+    if (this.unansweredSince !== undefined && now - this.unansweredSince > SILENCE_MS) return this.dropped(this.socket!);
+    this.unansweredSince ??= now;
+    this.send({ type: 'ping', t: now });
+    this.pinger = setTimeout(() => this.ping(quick - 1), quick > 0 ? 200 : 1000);
+  }
+
+  private dropped(socket: WebSocket): void {
+    if (this.socket !== socket) return; // an old one we've already given up on
+    this.disconnect();
+    if (!this.room) return this.fail('offline'); // never got in
+    const now = performance.now();
+    this.droppedAt ??= now;
+    if (now - this.droppedAt > GIVE_UP_MS) return this.fail('offline');
+    this.reconnecting = true;
+    this.retry = setTimeout(() => this.connect(), RETRY_EVERY_MS);
+    this.changed();
+  }
+
+  private disconnect(): void {
+    clearTimeout(this.pinger);
+    const old = this.socket;
+    this.socket = undefined;
+    old?.close();
+  }
+
+  private stop(): void {
+    this.done = true;
+    clearTimeout(this.retry);
+    this.disconnect();
+    forgetSeat();
+  }
+
   private fail(problem: Problem): void {
+    this.stop();
     this.problem = problem;
     this.room = undefined;
+    this.reconnecting = false;
     this.changed();
   }
 
   private changed(): void {
     for (const listener of [...this.listeners]) listener();
+  }
+}
+
+// The seat is remembered for this tab only, so refreshing the page brings you back to the race.
+const SEAT_KEY = 'ronin-climb:seat';
+
+function loadSeat(room: string): string | undefined {
+  try {
+    const [savedRoom, token] = (sessionStorage.getItem(SEAT_KEY) ?? '').split(' ');
+    return savedRoom === room ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function saveSeat(room: string, token: string): void {
+  try {
+    sessionStorage.setItem(SEAT_KEY, `${room} ${token}`);
+  } catch {
+    /* storage is blocked: refreshing just won't bring you back */
+  }
+}
+
+function forgetSeat(): void {
+  try {
+    sessionStorage.removeItem(SEAT_KEY);
+  } catch {
+    /* nothing was saved */
   }
 }
