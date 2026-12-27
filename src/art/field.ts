@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { css } from '../config/palette';
-import { VIEW } from '../config/view';
-import { glow, paint, polygon, ridge, rng, vertical, type Ctx, type Pt } from './paint';
+import { RES, VIEW } from '../config/view';
+import { glow, land, paint, polygon, ridge, rng, vertical, type Ctx, type Pt } from './paint';
 
 // The field on a golden afternoon. To be quick to draw, everything that moves together is one
 // picture: the sky, sun, far mountains and cliff are all 'field-back'. Only two pictures of
@@ -20,15 +20,6 @@ export const FIELD = {
 /** Middle of the waterfall, and its two falls. y is measured up from the bottom of 'field-back'. */
 export const FALLS = { x: 176, upper: { w: 50, top: 458, bottom: 262 }, lower: { w: 80, top: 268, bottom: 70 } };
 export const STREAK_H = 256;
-
-/** Fill everything below an outline. */
-function land(c: Ctx, w: number, h: number, top: (x: number) => number, fill: string | CanvasGradient): void {
-  const line: Pt[] = [];
-  for (let x = -4; x <= w + 4; x += 2) line.push([x, top(x)]);
-  polygon(c, [...line, [w + 4, h], [-4, h]]);
-  c.fillStyle = fill;
-  c.fill();
-}
 
 function cliff(c: Ctx, bottom: number): void {
   const { x, upper, lower } = FALLS;
@@ -56,6 +47,46 @@ function cliff(c: Ctx, bottom: number): void {
 
 export function createFieldArt(scene: Phaser.Scene): void {
   const { back, mid, near } = FIELD;
+  const picture = (key: string) => scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
+
+  // The water: broad, pale streaks that repeat top to bottom
+  paint(scene, 'water', FALLS.lower.w, STREAK_H, (c) => {
+    const w = FALLS.lower.w;
+    c.fillStyle = css('waterDeep');
+    c.fillRect(0, 0, w, STREAK_H);
+    const r = rng(91);
+    for (let i = 0; i < 34; i++) {
+      const [x, y, len] = [r() * w, r() * STREAK_H, 70 + r() * 120];
+      const color = r() < 0.45 ? 'foam' : 'water';
+      c.lineWidth = 2 + r() * 4;
+      for (const dy of [-STREAK_H, 0, STREAK_H]) {
+        c.strokeStyle = vertical(c, y + dy, y + dy + len, [[0, css(color, 0)], [0.6, css(color, 0.6)], [1, css(color, 0)]]);
+        c.beginPath();
+        c.moveTo(x, y + dy);
+        c.lineTo(x, y + dy + len);
+        c.stroke();
+      }
+    }
+    c.globalCompositeOperation = 'destination-in'; // soften the left and right edges
+    const edge = c.createLinearGradient(0, 0, w, 0);
+    for (const [at, a] of [[0, 0], [0.12, 1], [0.88, 1], [1, 0]]) edge.addColorStop(at, css('white', a));
+    c.fillStyle = edge;
+    c.fillRect(0, 0, w, STREAK_H);
+  });
+
+  // Mist where each fall lands. It doesn't move, so it never catches the eye.
+  paint(scene, 'mist', 150, 50, (c) => {
+    c.save();
+    c.scale(1, 1 / 3);
+    glow(c, 75, 75, 75, css('foam', 0.55), css('foam', 0));
+    c.restore();
+    c.filter = 'blur(5px)'; // a band of foam, which hides the edge where the wider fall starts
+    c.fillStyle = css('foam', 0.6);
+    c.beginPath();
+    c.ellipse(75, 24, 36, 7, 0, 0, Math.PI * 2);
+    c.fill();
+    c.filter = 'none';
+  });
 
   paint(scene, 'field-back', back.w, back.h, (c) => {
     c.fillStyle = vertical(c, back.h - VIEW.h, back.h - 90, [[0, css('sky')], [1, css('skyLow')]]);
@@ -70,6 +101,12 @@ export function createFieldArt(scene: Phaser.Scene): void {
     const peaks = ridge(3, back.w, 5, 4);
     land(c, back.w, back.h, (x) => back.h - 265 + 62 * peaks(x), vertical(c, back.h - 330, back.h - 120, [[0, css('farPeak')], [1, css('farPeakLow')]]));
     cliff(c, back.h - 28);
+    // Still water, for when the camera is so high that the moving water is switched off
+    for (const { w, top, bottom } of [FALLS.upper, FALLS.lower]) {
+      const [x, h] = [FALLS.x - w / 2, top - bottom];
+      c.drawImage(picture('water'), 0, 0, picture('water').width, h * RES, x, back.h - top, w, h);
+      c.drawImage(picture('mist'), FALLS.x - 75, back.h - bottom - 25, 150, 50);
+    }
   });
 
   // Middle hills: hazy, with a few round tree tops along the skyline
@@ -116,44 +153,5 @@ export function createFieldArt(scene: Phaser.Scene): void {
       c.fill();
       c.restore();
     }
-  });
-
-  // The water: broad, pale streaks that repeat top to bottom
-  paint(scene, 'water', FALLS.lower.w, STREAK_H, (c) => {
-    const w = FALLS.lower.w;
-    c.fillStyle = css('waterDeep');
-    c.fillRect(0, 0, w, STREAK_H);
-    const r = rng(91);
-    for (let i = 0; i < 34; i++) {
-      const [x, y, len] = [r() * w, r() * STREAK_H, 70 + r() * 120];
-      const color = r() < 0.45 ? 'foam' : 'water';
-      c.lineWidth = 2 + r() * 4;
-      for (const dy of [-STREAK_H, 0, STREAK_H]) {
-        c.strokeStyle = vertical(c, y + dy, y + dy + len, [[0, css(color, 0)], [0.6, css(color, 0.6)], [1, css(color, 0)]]);
-        c.beginPath();
-        c.moveTo(x, y + dy);
-        c.lineTo(x, y + dy + len);
-        c.stroke();
-      }
-    }
-    c.globalCompositeOperation = 'destination-in'; // soften the left and right edges
-    const edge = c.createLinearGradient(0, 0, w, 0);
-    for (const [at, a] of [[0, 0], [0.12, 1], [0.88, 1], [1, 0]]) edge.addColorStop(at, css('white', a));
-    c.fillStyle = edge;
-    c.fillRect(0, 0, w, STREAK_H);
-  });
-
-  // Mist where each fall lands. It doesn't move, so it never catches the eye.
-  paint(scene, 'mist', 150, 50, (c) => {
-    c.save();
-    c.scale(1, 1 / 3);
-    glow(c, 75, 75, 75, css('foam', 0.55), css('foam', 0));
-    c.restore();
-    c.filter = 'blur(5px)'; // a band of foam, which hides the edge where the wider fall starts
-    c.fillStyle = css('foam', 0.6);
-    c.beginPath();
-    c.ellipse(75, 24, 36, 7, 0, 0, Math.PI * 2);
-    c.fill();
-    c.filter = 'none';
   });
 }

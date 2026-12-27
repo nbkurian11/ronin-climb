@@ -21,7 +21,9 @@ export class Ghost extends Phaser.GameObjects.Sprite {
   ) {
     super(scene, 0, 0, 'ronin-idle-0');
     scene.add.existing(this);
-    fit(this).setDepth(3).setAlpha(0.65).setTint(tint).setVisible(false);
+    // "Screen" lightens: his dark robe turns the tint colour and his hat nearly white. So he
+    // glows in one colour on any background, while the real ronin is dark with a gold sash.
+    fit(this).setDepth(3).setAlpha(0.85).setTint(tint).setTintMode(Phaser.TintModes.SCREEN).setVisible(false);
     this.label = text(scene, 0, 0, name).setOrigin(0.5, 1).setScale(0.75).setDepth(3).setVisible(false);
     this.label.setStroke(css('ink'), 5); // the sky is as pale as the words
   }

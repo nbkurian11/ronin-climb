@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { createBackgroundArt } from '../art/background';
+import { createCloudsArt } from '../art/clouds';
 import { createFieldArt } from '../art/field';
 import { createOniArt } from '../art/oni';
 import { createPropArt } from '../art/props';
 import { createRoninArt } from '../art/ronin';
+import { createRoofsArt } from '../art/roofs';
 import { createTerrainArt } from '../art/terrain';
 
 // Paints all the art once, as textures (see src/art/).
@@ -14,7 +15,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    createBackgroundArt(this);
+    createRoofsArt(this);
+    createCloudsArt(this);
     createFieldArt(this);
     createTerrainArt(this);
     createPropArt(this);
