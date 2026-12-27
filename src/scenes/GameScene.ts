@@ -15,6 +15,8 @@ import { Background } from '../world/Background';
 import { loadBestRun, offerBestRun } from '../replay/bestRun';
 import { Recorder } from '../replay/recording';
 import type { Snapshot } from '../../shared/snapshot';
+import type { RaceClient } from '../net/raceClient';
+import { RaceMode } from './raceMode';
 import { settings } from '../util/settings';
 import { loadBest, saveBest } from '../util/time';
 
@@ -23,7 +25,14 @@ const LEDGE = 1;
 
 type Point = { x: number; y: number };
 
+/** What other scenes pass in. Always pass it, even empty: Phaser reuses the last one otherwise. */
+export interface GameData {
+  race?: RaceClient;
+}
+
 export class GameScene extends Phaser.Scene {
+  private race?: RaceMode;
+  private waiting = false; // frozen until the countdown ends
   private player!: Player;
   private controls!: Controls;
   private enemies: Oni[] = [];
@@ -49,7 +58,7 @@ export class GameScene extends Phaser.Scene {
 
   // NOTE: create() runs again on every scene.restart(), but the constructor does NOT.
   // So all per-run state is reset here, not in field initialisers.
-  create(): void {
+  create({ race }: GameData): void {
     this.enemies = [];
     this.won = false;
     this.elapsedMs = 0;
@@ -135,7 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
     this.player.setDepth(4);
     this.recorder = new Recorder();
-    const bestRun = settings.ghost ? loadBestRun() : undefined;
+    const bestRun = settings.ghost && !race ? loadBestRun() : undefined;
     this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.water, 'Your best run');
 
     // --- Feedback: the player says what happened, the scene adds sound and dust ---
@@ -182,6 +191,10 @@ export class GameScene extends Phaser.Scene {
 
     this.hud = new Hud(this, this.respawnPoint.y, goalY);
 
+    this.race = race && new RaceMode(this, race, this.hud);
+    this.waiting = this.race !== undefined;
+    if (this.waiting) this.physics.pause(); // oni must not start walking early
+
     const kb = this.input.keyboard!;
     this.restartKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.R);
     this.pauseKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
@@ -194,13 +207,21 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.background.update(delta);
+    if (this.race) this.controls.enabled = !this.scene.isActive('Pause');
     // These work at any time, including on the win screen.
-    if (Phaser.Input.Keyboard.JustDown(this.restartKey)) return void this.scene.restart();
-    if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
+    if (Phaser.Input.Keyboard.JustDown(this.restartKey) && !this.race) return void this.scene.restart();
+    if (Phaser.Input.Keyboard.JustDown(this.pauseKey) && this.controls.enabled) {
+      if (this.race) return void this.scene.launch('Pause', { race: this.race }); // a race can't be paused
       if (this.won) return void this.scene.start('Menu');
-      this.scene.launch('Pause'); // run the pause screen on top...
+      this.scene.launch('Pause', {}); // run the pause screen on top...
       this.scene.pause(); // ...and freeze this scene (physics, timers, update)
       return;
+    }
+    if (this.race && this.waiting) {
+      this.race.countDown();
+      if (this.race.time < 0) return;
+      this.waiting = false;
+      this.physics.resume();
     }
     this.ghostMs += delta;
     this.ghost?.show(this.ghostMs);
@@ -210,7 +231,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // The timer keeps running while you're dead: deaths cost time.
-    this.elapsedMs += delta;
+    this.elapsedMs = this.race ? this.race.time : this.elapsedMs + delta;
     this.hud.update(this.elapsedMs, this.player.y, this.ghost?.y);
 
     // Hit stop: freeze the action for a moment after a kill, so the cut has weight.

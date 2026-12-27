@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
-  PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS,
+  LIMITS, PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS,
   type ClientMessage, type ErrorCode, type RivalState, type RoomState, type Seat, type ServerMessage,
 } from '../shared/protocol.ts';
 
@@ -22,6 +22,8 @@ interface Player {
 interface Room {
   code: string;
   players: [Player | null, Player | null];
+  /** Server time of "go" for the current race, or null in the lobby. */
+  startAt: number | null;
   lastActive: number;
 }
 
@@ -61,6 +63,7 @@ export class Rooms {
     }
     at.room.lastActive = this.now();
     if (m.type === 'leave') this.remove(at.room, at.seat);
+    else if (m.type === 'ready') this.ready(at.room, at.seat);
   }
 
   /** The connection is gone, for whatever reason. */
@@ -81,7 +84,7 @@ export class Rooms {
     do {
       code = Array.from({ length: ROOM_LENGTH }, () => ROOM_LETTERS[randomInt(ROOM_LETTERS.length)]).join('');
     } while (this.rooms.has(code));
-    const room: Room = { code, players: [null, null], lastActive: this.now() };
+    const room: Room = { code, players: [null, null], startAt: null, lastActive: this.now() };
     this.rooms.set(code, room);
     this.sit(from, room, 0);
   }
@@ -90,7 +93,7 @@ export class Rooms {
     const room = this.rooms.get(code);
     if (!room) return from.close('not-found');
     const seat = SEATS.find((s) => !room.players[s]);
-    if (seat === undefined) return from.close('full');
+    if (seat === undefined || room.startAt !== null) return from.close('full');
     this.sit(from, room, seat);
   }
 
@@ -103,6 +106,19 @@ export class Rooms {
     this.announce(room);
   }
 
+  private ready(room: Room, seat: Seat): void {
+    if (room.startAt !== null) return;
+    const me = room.players[seat]!;
+    const rival = room.players[other(seat)];
+    if (!rival?.connection) return; // nobody to race
+    me.ready = true;
+    if (rival.ready) {
+      room.startAt = this.now() + LIMITS.countdownMs;
+      me.ready = rival.ready = false;
+    }
+    this.announce(room);
+  }
+
   private remove(room: Room, seat: Seat, why?: ErrorCode): void {
     const player = room.players[seat];
     if (!player) return;
@@ -111,8 +127,11 @@ export class Rooms {
       this.where.delete(player.connection);
       if (why) player.connection.close(why);
     }
-    if (!room.players[0] && !room.players[1]) this.rooms.delete(room.code);
-    else this.announce(room);
+    if (!room.players[0] && !room.players[1]) return void this.rooms.delete(room.code);
+    const rival = room.players[other(seat)]!;
+    rival.ready = false;
+    if (room.startAt !== null && this.now() < room.startAt) room.startAt = null; // left during the countdown
+    this.announce(room);
   }
 
   /** Send both players the current state of the room, each from their own side. */
@@ -129,7 +148,7 @@ export class Rooms {
       you,
       rival: state,
       ready: [room.players[0]?.ready ?? false, room.players[1]?.ready ?? false],
-      startAt: null,
+      startAt: room.startAt,
       times: [null, null],
       result: null,
     };

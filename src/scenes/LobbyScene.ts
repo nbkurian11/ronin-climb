@@ -77,6 +77,7 @@ export class LobbyScene extends Phaser.Scene {
     }
     if (!room) return this.show([['Connecting...', 'moon'], ['', 'moon'], ['Esc  menu', 'stoneLight']]);
     showRoomInAddress(room.room);
+    if (room.startAt !== null) return void this.scene.start('Game', { race: this.client });
     if (room.rival === 'none') {
       return this.show([
         [`Room ${room.room}`, 'gold'],

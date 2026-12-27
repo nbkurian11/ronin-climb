@@ -73,6 +73,16 @@ export class Hud {
     this.deaths.setText(`Deaths ${n}`);
   }
 
+  private big?: Phaser.GameObjects.Text;
+
+  /** The big 3, 2, 1, Go! in the middle of the screen. */
+  countdown(label: string, last: boolean): void {
+    this.big?.destroy();
+    const t = pin(text(this.scene, VIEW.w / 2, 170, label, 'gold', 'title').setOrigin(0.5).setScale(2));
+    this.big = t;
+    if (last) this.scene.tweens.add({ targets: t, alpha: 0, delay: 350, duration: 350, onComplete: () => t.destroy() });
+  }
+
   /** Briefly show a message under the top of the screen. */
   flash(message: string): void {
     const W = VIEW.w;

@@ -1,3 +1,4 @@
+import { ServerClock } from './serverClock';
 import { PROTOCOL_VERSION, type ClientMessage, type ErrorCode, type RoomState, type ServerMessage } from '../../shared/protocol';
 
 /** Why we're not in a room: something the server said, or no server at all. */
@@ -13,10 +14,12 @@ const CONNECT_TIMEOUT_MS = 10_000;
 export class RaceClient {
   room: RoomState | undefined;
   problem: Problem | undefined;
+  readonly clock = new ServerClock();
 
   private socket: WebSocket | undefined;
   private listeners = new Set<() => void>();
   private left = false;
+  private pinger: ReturnType<typeof setTimeout> | undefined;
 
   /** @param join room to join; leave it out to make a new one */
   constructor(
@@ -32,6 +35,12 @@ export class RaceClient {
     return () => this.listeners.delete(listener);
   }
 
+  /** Milliseconds since "go": negative during the countdown, undefined with no race. */
+  raceTime(): number | undefined {
+    const startAt = this.room?.startAt;
+    return startAt == null ? undefined : this.clock.since(startAt);
+  }
+
   ready(): void {
     this.send({ type: 'ready' });
   }
@@ -40,6 +49,7 @@ export class RaceClient {
     if (this.left) return;
     this.send({ type: 'leave' });
     this.left = true;
+    clearTimeout(this.pinger);
     this.socket?.close();
     this.listeners.clear();
   }
@@ -52,19 +62,28 @@ export class RaceClient {
       clearTimeout(timeout);
       const v = PROTOCOL_VERSION;
       this.send(this.join ? { type: 'join', v, room: this.join } : { type: 'create', v });
+      this.ping(5);
     };
     socket.onmessage = (e) => this.receive(JSON.parse(String(e.data)) as ServerMessage);
     socket.onclose = () => {
       clearTimeout(timeout);
+      clearTimeout(this.pinger);
       if (this.left || this.socket !== socket) return;
       this.fail(this.problem ?? 'offline');
     };
   }
 
   private receive(m: ServerMessage): void {
+    if (m.type === 'pong') return this.clock.learn(m.t, m.now, performance.now());
     if (m.type === 'room') this.room = m;
     else if (m.type === 'error') return this.fail(m.code);
     this.changed();
+  }
+
+  /** A few quick pings to match clocks early, then one every 2 seconds. */
+  private ping(quick: number): void {
+    this.send({ type: 'ping', t: performance.now() });
+    this.pinger = setTimeout(() => this.ping(quick - 1), quick > 0 ? 200 : 2000);
   }
 
   private send(m: ClientMessage): void {

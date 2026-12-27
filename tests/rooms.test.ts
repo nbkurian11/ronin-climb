@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Rooms, type Connection } from '../server/rooms';
-import { PROTOCOL_VERSION as v, type ClientMessage, type RoomState, type ServerMessage } from '../shared/protocol';
+import { LIMITS, PROTOCOL_VERSION as v, type ClientMessage, type RoomState, type ServerMessage } from '../shared/protocol';
 
 let now = 0;
 let rooms: Rooms;
@@ -97,6 +97,47 @@ describe('leaving the lobby', () => {
     rooms.tick();
     expect(a.closed).toBe('not-found');
     expect(rooms.count).toBe(0);
+  });
+});
+
+describe('the countdown', () => {
+  it('starts only when both are ready, at the same server time for both', () => {
+    const { a, b } = pair();
+    a.says({ type: 'ready' });
+    expect(b.state).toMatchObject({ ready: [true, false], startAt: null });
+    b.says({ type: 'ready' });
+    expect(a.state.startAt).toBe(now + LIMITS.countdownMs);
+    expect(b.state.startAt).toBe(a.state.startAt);
+  });
+  it('cannot be started alone', () => {
+    const a = host().says({ type: 'ready' });
+    expect(a.state.ready).toEqual([false, false]);
+    guest(a.state.room).says({ type: 'ready' });
+    expect(a.state.startAt).toBeNull();
+  });
+  it('is not restarted by pressing ready again', () => {
+    const { a, b } = pair();
+    a.says({ type: 'ready' });
+    b.says({ type: 'ready' });
+    const { startAt } = a.state;
+    now += 1000;
+    a.says({ type: 'ready' });
+    b.says({ type: 'ready' });
+    expect(a.state.startAt).toBe(startAt);
+  });
+  it('is called off if someone leaves during it', () => {
+    const { a, b } = pair();
+    a.says({ type: 'ready' });
+    b.says({ type: 'ready' });
+    b.says({ type: 'leave' });
+    expect(a.state).toMatchObject({ rival: 'none', startAt: null });
+  });
+  it('forgets that you were ready when your friend leaves', () => {
+    const { a, b } = pair();
+    a.says({ type: 'ready' });
+    b.says({ type: 'leave' });
+    guest(a.state.room).says({ type: 'ready' });
+    expect(a.state.startAt).toBeNull();
   });
 });
 
