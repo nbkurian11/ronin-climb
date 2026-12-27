@@ -5,6 +5,8 @@ import { RES } from '../config/view';
 
 /** The moving waterfall behind the field: cliff, two falls, spray and drifting mist. */
 export class Waterfall {
+  /** Water and mist are kept a bit see-through, so the bright water doesn't hide the player. */
+  private static readonly WATER_STRENGTH = 0.6;
   private parts: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.AlphaSingle & Phaser.GameObjects.Components.Visible)[] = [];
   private water: { strip: Phaser.GameObjects.TileSprite; speed: number }[] = [];
 
@@ -62,7 +64,10 @@ export class Waterfall {
   }
 
   update(deltaMs: number, alpha: number): void {
-    for (const p of this.parts) p.setAlpha(alpha).setVisible(alpha > 0.01);
+    for (const p of this.parts) {
+      const solid = p instanceof Phaser.GameObjects.Image; // the cliff and rocks
+      p.setAlpha(solid ? alpha : alpha * Waterfall.WATER_STRENGTH).setVisible(alpha > 0.01);
+    }
     if (alpha > 0.01) for (const { strip, speed } of this.water) strip.tilePositionY -= (speed * deltaMs * RES) / 1000;
   }
 }

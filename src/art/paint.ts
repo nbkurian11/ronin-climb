@@ -53,6 +53,38 @@ export function wrapped(c: Ctx, width: number, draw: () => void): void {
   }
 }
 
+/**
+ * Draw a character with a thin light edge around the whole outline, so it stands out from
+ * busy scenery. The picture is stamped in one flat colour, nudged in every direction,
+ * and then drawn normally on top.
+ */
+export function haloed(c: Ctx, color: string, width: number, draw: (c: Ctx) => void): void {
+  const layer = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = c.canvas.width;
+    canvas.height = c.canvas.height;
+    return canvas.getContext('2d')!;
+  };
+  const figure = layer();
+  figure.scale(RES, RES);
+  figure.lineCap = figure.lineJoin = 'round';
+  draw(figure);
+  const flat = layer();
+  flat.drawImage(figure.canvas, 0, 0);
+  flat.globalCompositeOperation = 'source-in'; // recolour only what's already drawn
+  flat.fillStyle = color;
+  flat.fillRect(0, 0, flat.canvas.width, flat.canvas.height);
+
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0); // whole canvases line up pixel for pixel
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    c.drawImage(flat.canvas, Math.cos(angle) * width * RES, Math.sin(angle) * width * RES);
+  }
+  c.drawImage(figure.canvas, 0, 0);
+  c.restore();
+}
+
 /** Small seeded random number generator, so the "random" scenery is the same every run. */
 export function rng(seed: number): () => number {
   return () => {
