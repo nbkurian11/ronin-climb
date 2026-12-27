@@ -3,6 +3,7 @@ import { RES, VIEW } from './config/view';
 import { TUNING } from './config/tuning';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { LobbyScene } from './scenes/LobbyScene';
 import { MenuScene } from './scenes/MenuScene';
 import { PauseScene } from './scenes/PauseScene';
 import { phoneNote } from './ui/phoneNote';
@@ -29,7 +30,7 @@ const game = new Phaser.Game({
       debug: false, // set true to see hitboxes
     },
   },
-  scene: [BootScene, MenuScene, GameScene, PauseScene], // the first one listed starts automatically
+  scene: [BootScene, MenuScene, LobbyScene, GameScene, PauseScene], // the first one listed starts automatically
 });
 
 // Dev only: lets you poke the game from the browser console, e.g.

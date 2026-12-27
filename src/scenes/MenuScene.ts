@@ -3,6 +3,7 @@ import { playPose } from '../art/ronin';
 import { fit } from '../art/paint';
 import { useView, VIEW } from '../config/view';
 import { MenuList } from '../ui/MenuList';
+import { raceServerUrl } from '../net/serverUrl';
 import { panel } from '../ui/panel';
 import { text } from '../ui/text';
 import { settings } from '../util/settings';
@@ -44,17 +45,18 @@ export class MenuScene extends Phaser.Scene {
     });
 
     // Options, on a panel of their own so the trees don't show through the words
-    panel(this, cxL, 342, cw, 112);
+    panel(this, cxL, 341, cw, raceServerUrl() ? 134 : 112);
     new MenuList(this, cx - 44, 348, [
       { label: () => 'Start', action: () => this.scene.start('Game') },
+      ...(raceServerUrl() ? [{ label: () => 'Race a friend', action: () => this.scene.start('Lobby') }] : []),
       { label: () => `Ghost: ${settings.ghost ? 'on' : 'off'}`, action: () => settings.toggle('ghost') },
       { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
       { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggle('shake') },
     ]);
 
     const best = loadBest();
-    if (best !== null) text(this, cx, H - 66, `Best ${formatTime(best)}`, 'gold').setOrigin(0.5, 0);
-    text(this, cx, H - 38, 'Up/Down to choose, Enter to select', 'moon').setOrigin(0.5, 0);
+    if (best !== null) text(this, cx, H - 64, `Best ${formatTime(best)}`, 'gold').setOrigin(0.5, 0);
+    text(this, cx, H - 36, 'Up/Down to choose, Enter to select', 'moon').setOrigin(0.5, 0);
   }
 
   update(_time: number, delta: number): void {
