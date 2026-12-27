@@ -9,6 +9,11 @@ const MAX_SNAPSHOTS = (10 * 60 * 1000) / SNAPSHOT_EVERY_MS;
 export class Recording implements SnapshotSource {
   constructor(readonly snapshots: readonly Snapshot[]) {}
 
+  /** How long the run took, in milliseconds. */
+  get duration(): number {
+    return this.snapshots[this.snapshots.length - 1]?.t ?? 0;
+  }
+
   at(t: number): Snapshot | undefined {
     return sampleAt(this.snapshots, t);
   }

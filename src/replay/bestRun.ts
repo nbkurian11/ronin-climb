@@ -14,11 +14,16 @@ export function loadBestRun(): Recording | undefined {
   }
 }
 
-/** Pass undefined to clear it, so the ghost never shows a slower run than your best time. */
-export function saveBestRun(run: Recording | undefined): void {
+/**
+ * Keep this run if it's the fastest one recorded. It's compared with the saved RUN, not the
+ * best TIME: someone can have a best time from before ghosts existed, and they should still
+ * get a ghost from their next finish.
+ */
+export function offerBestRun(run: Recording): void {
+  const saved = loadBestRun();
+  if (saved && saved.duration <= run.duration) return;
   try {
-    localStorage.removeItem(KEY);
-    if (run) localStorage.setItem(KEY, encode(run));
+    localStorage.setItem(KEY, encode(run));
   } catch {
     /* no ghost next time; the game still works */
   }

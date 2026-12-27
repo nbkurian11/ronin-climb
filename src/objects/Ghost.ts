@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { fit } from '../art/paint';
 import { playPose } from '../art/ronin';
+import { text } from '../ui/text';
 import type { SnapshotSource } from '../replay/snapshot';
 
 /**
@@ -9,21 +10,27 @@ import type { SnapshotSource } from '../replay/snapshot';
  * whether the answer comes from a saved run or from another player.
  */
 export class Ghost extends Phaser.GameObjects.Sprite {
+  private label: Phaser.GameObjects.Text;
+
   constructor(
     scene: Phaser.Scene,
     private source: SnapshotSource,
     tint: number,
+    name: string,
   ) {
     super(scene, 0, 0, 'ronin-idle-0');
     scene.add.existing(this);
-    fit(this).setDepth(3).setAlpha(0.55).setTint(tint).setVisible(false);
+    fit(this).setDepth(3).setAlpha(0.65).setTint(tint).setVisible(false);
+    this.label = text(scene, 0, 0, name).setOrigin(0.5, 1).setScale(0.75).setDepth(3).setAlpha(0.8).setVisible(false);
   }
 
   show(t: number): void {
     const now = this.source.at(t);
     this.setVisible(now !== undefined);
+    this.label.setVisible(now !== undefined);
     if (!now) return;
     this.setPosition(now.x, now.y).setFlipX(now.facing === -1);
+    this.label.setPosition(now.x, now.y - 26);
     playPose(this, now.pose);
   }
 }

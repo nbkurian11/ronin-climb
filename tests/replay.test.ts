@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadBestRun, offerBestRun } from '../src/replay/bestRun';
 import { decode, encode, Recorder, Recording, SNAPSHOT_EVERY_MS } from '../src/replay/recording';
 import { POSES, sampleAt, type Snapshot } from '../src/replay/snapshot';
 
@@ -81,5 +82,32 @@ describe('saving and loading', () => {
     ['time going backwards', '{"format":1,"n":[50,1,2,3,-10,1,2,3]}'],
   ])('refuses a damaged save: %s', (_name, saved) => {
     expect(decode(saved)).toBeUndefined();
+  });
+});
+
+describe('the saved best run', () => {
+  const run = (ms: number) => new Recording([snap(0), snap(ms)]);
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('saves any first finish', () => {
+    expect(loadBestRun()).toBeUndefined();
+    offerBestRun(run(60_000));
+    expect(loadBestRun()!.duration).toBe(60_000);
+  });
+  it('is only replaced by a faster run', () => {
+    offerBestRun(run(50_000));
+    offerBestRun(run(55_000));
+    expect(loadBestRun()!.duration).toBe(50_000);
+    offerBestRun(run(45_000));
+    expect(loadBestRun()!.duration).toBe(45_000);
+  });
+  it('still works when storage is blocked', () => {
+    vi.stubGlobal('localStorage', undefined);
+    expect(() => offerBestRun(run(1000))).not.toThrow();
+    expect(loadBestRun()).toBeUndefined();
   });
 });

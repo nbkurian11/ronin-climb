@@ -12,7 +12,7 @@ import { Ghost } from '../objects/Ghost';
 import { Player, PLAYER_EVENT } from '../objects/Player';
 import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
-import { loadBestRun, saveBestRun } from '../replay/bestRun';
+import { loadBestRun, offerBestRun } from '../replay/bestRun';
 import { Recorder } from '../replay/recording';
 import type { Snapshot } from '../replay/snapshot';
 import { settings } from '../util/settings';
@@ -136,7 +136,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setDepth(4);
     this.recorder = new Recorder();
     const bestRun = settings.ghost ? loadBestRun() : undefined;
-    this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.water);
+    this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.water, 'Your best run');
 
     // --- Feedback: the player says what happened, the scene adds sound and dust ---
     this.dust = this.add.particles(0, 0, 'spark', {
@@ -262,13 +262,11 @@ export class GameScene extends Phaser.Scene {
     const best = loadBest();
     const isNewBest = best === null || this.elapsedMs < best;
     const run = this.recorder.finish({ ...this.snapshot(), y: this.finishY }); // on the ground, even if you jumped in
-    if (isNewBest) {
-      saveBest(this.elapsedMs);
-      saveBestRun(run);
-    }
+    if (run) offerBestRun(run);
+    if (isNewBest) saveBest(this.elapsedMs);
 
     this.hud.update(this.elapsedMs, this.player.y);
-    this.hud.showWin(this.elapsedMs, this.deaths, best, isNewBest);
+    this.hud.showWin(this.elapsedMs, this.deaths, best, isNewBest, settings.ghost && loadBestRun() !== undefined);
   }
 
   /** Camera shake that respects the player's Shake setting. */

@@ -135,6 +135,12 @@ the other player (network, stage 3) ------------/
 - **Considered:** waiting 50 ms after the last snapshot, which was my first version.
 - **Why:** snapshots can only happen on a frame, so each one is a little late. The first version added up that lateness and got 15 a second at 60 fps. A stricter test now checks for 20.
 
+### The ghost is the fastest run recorded, not the best time
+
+- **Chose:** a finished run is saved if it beats the saved run, or if there isn't one yet.
+- **Considered:** saving only when you set a new best time, which was my first version.
+- **Why:** players with a best time from before ghosts existed finished runs and never saw a ghost. A real player ran into this, not a test.
+
 ### Don't trust saved data
 
 - **Chose:** a saved run is checked number by number when it's loaded. Anything odd means no ghost.

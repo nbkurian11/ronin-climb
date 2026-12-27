@@ -80,7 +80,7 @@ export class Hud {
     this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
   }
 
-  showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean): void {
+  showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): void {
     const s = this.scene;
     const { w: W, h: H } = VIEW;
     const w = 440;
@@ -93,6 +93,6 @@ export class Hud {
     pin(text(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
     const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
     pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 216, 'R  run again      Esc  menu', 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, W / 2, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
   }
 }
