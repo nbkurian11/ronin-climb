@@ -33,9 +33,11 @@ export class Oni extends Phaser.Physics.Arcade.Sprite {
     this.setFlipX(this.body.velocity.x < 0);
   }
 
-  slay(): void {
+  /** Cut down. `dir` is the way the sword was swung: 1 = right, -1 = left. */
+  slay(dir: 1 | -1): void {
     this.alive = false;
     this.body.enable = false; // stops moving and stops colliding immediately
+    this.anims.play('oni-hurt');
     const sparks = this.scene.add.particles(this.x, this.y, 'spark', {
       speed: { min: 80, max: 260 },
       lifespan: 400,
@@ -44,14 +46,11 @@ export class Oni extends Phaser.Physics.Arcade.Sprite {
       emitting: false,
     });
     sparks.explode(16);
-    this.scene.tweens.add({
-      targets: this,
-      alpha: 0,
-      scaleX: 1.6 / RES,
-      scaleY: 0.2 / RES,
-      duration: 160,
-      onComplete: () => this.destroy(),
-    });
+    // Knocked back in an arc: sideways at a steady pace, up and then down.
+    const { tweens } = this.scene;
+    tweens.add({ targets: this, x: this.x + dir * 58, angle: dir * 110, duration: 420 });
+    tweens.add({ targets: this, y: this.y - 24, duration: 190, ease: 'Quad.out', yoyo: true });
+    tweens.add({ targets: this, alpha: 0, delay: 220, duration: 200, onComplete: () => this.destroy() });
     this.scene.time.delayedCall(600, () => sparks.destroy());
   }
 }

@@ -209,7 +209,7 @@ export class GameScene extends Phaser.Scene {
       const hb = this.player.slashHitbox;
       for (const oni of this.enemies) {
         if (oni.alive && Phaser.Geom.Intersects.RectangleToRectangle(hb, oni.cutArea)) {
-          oni.slay();
+          oni.slay(this.player.facing);
           sfx.kill();
           this.shake(70, 0.004);
           this.hitStopMs = TUNING.hitStopMs;

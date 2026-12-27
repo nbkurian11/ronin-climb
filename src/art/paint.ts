@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { css, type ColorName } from '../config/palette';
 import { RES } from '../config/view';
 
 // Helpers for painting smooth art in code with the browser's canvas API.
@@ -81,4 +82,36 @@ export function ridge(seed: number, width: number, points: number, layers: numbe
     });
     return sum / 1.6;
   };
+}
+
+// --- Puppet parts, shared by the ronin and the oni ---
+
+/** The middle joint of a two-part limb, bending toward `side` (1 = forward, -1 = back). */
+export function joint([ax, ay]: Pt, [bx, by]: Pt, length: number, side: number): Pt {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.max(0.01, Math.hypot(dx, dy));
+  const out = Math.sqrt(Math.max(0, length * length - (d * d) / 4)) * side;
+  return [(ax + bx) / 2 + (dy / d) * out, (ay + by) / 2 - (dx / d) * out];
+}
+
+const OUTLINE = css('ink', 0.9);
+
+/** Fill the current path with a thin dark outline, which keeps characters readable on any sky. */
+export function shape(c: Ctx, fill: string | CanvasGradient): void {
+  c.lineWidth = 1.3;
+  c.strokeStyle = OUTLINE;
+  c.stroke();
+  c.fillStyle = fill;
+  c.fill();
+}
+
+export function limb(c: Ctx, points: Pt[], width: number, color: ColorName): void {
+  for (const [w, stroke] of [[width + 1.3, OUTLINE], [width, css(color)]] as const) {
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.lineWidth = w;
+    c.strokeStyle = stroke;
+    c.stroke();
+  }
 }

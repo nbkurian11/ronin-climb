@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { css, type ColorName } from '../config/palette';
-import { paint, polygon, vertical, type Ctx, type Pt } from './paint';
+import { joint, limb, paint, polygon, shape, vertical, type Ctx, type Pt } from './paint';
 
 /**
  * Everything the ronin can be doing. The player, the ghost and the online rival all
@@ -95,36 +95,6 @@ const ANIMATIONS: Record<Pose, { frames: number; fps: number; loop: boolean; rig
     }),
   },
 };
-
-/** The middle joint of a two-part limb, bending toward `side` (1 = forward, -1 = back). */
-function joint([ax, ay]: Pt, [bx, by]: Pt, length: number, side: number): Pt {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const d = Math.max(0.01, Math.hypot(dx, dy));
-  const out = Math.sqrt(Math.max(0, length * length - (d * d) / 4)) * side;
-  return [(ax + bx) / 2 + (dy / d) * out, (ay + by) / 2 - (dx / d) * out];
-}
-
-const OUTLINE = css('ink', 0.9);
-
-/** Fill the current path with a thin dark outline, which keeps him readable on any sky. */
-function shape(c: Ctx, fill: string | CanvasGradient): void {
-  c.lineWidth = 1.3;
-  c.strokeStyle = OUTLINE;
-  c.stroke();
-  c.fillStyle = fill;
-  c.fill();
-}
-
-function limb(c: Ctx, points: Pt[], width: number, color: ColorName): void {
-  for (const [w, stroke] of [[width + 1.3, OUTLINE], [width, css(color)]] as const) {
-    c.beginPath();
-    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-    c.lineWidth = w;
-    c.strokeStyle = stroke;
-    c.stroke();
-  }
-}
 
 function drawRonin(c: Ctx, r: Rig): void {
   c.translate(RONIN_W / 2, GROUND);

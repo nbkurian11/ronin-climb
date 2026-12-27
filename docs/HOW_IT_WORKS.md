@@ -34,6 +34,12 @@ Each stage of the project adds a section.
 - **Considered:** drawing every frame separately.
 - **Why:** more frames are free, so movement is smooth, and a change to the hat updates every frame at once. All frames are the same size with the feet on the same line, so an animation can never change the hitbox.
 
+### The oni's feet match the ground
+
+- **Chose:** the oni is a puppet too, and its animation speed is worked out from its walking speed and stride length.
+- **Considered:** picking a speed that looked about right.
+- **Why:** if the two don't match, the feet seem to skate. Now, changing `oniSpeed` keeps the walk correct by itself.
+
 ### The picture of the level is separate from its collisions
 
 - **Chose:** an invisible tile grid does the collisions, and painted images show the level.
