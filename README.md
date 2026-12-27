@@ -1,6 +1,6 @@
 # Ronin Climb
 
-A small hand-coded platformer. Cut through the oni, dodge the spikes, and climb to the shrine as fast as you can.
+ Cut through the oni, dodge the spikes, and climb to the shrine as fast as you can.
 
 **Play it: https://nbkurian11.github.io/ronin-climb/** (needs a keyboard)
 
