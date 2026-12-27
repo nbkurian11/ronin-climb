@@ -173,6 +173,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   respawn(x: number, y: number): void {
     this.body.enable = true;
     this.body.reset(x, y); // teleports and zeroes velocity
+    this.scene.tweens.killTweensOf(this); // a fade still running would make him invisible
     this.clearTint().setAlpha(1);
     this.dead = false;
     this.coyoteMs = this.bufferMs = this.slashActiveMs = this.slashCooldownMs = 0;

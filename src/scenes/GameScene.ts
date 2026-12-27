@@ -248,8 +248,11 @@ export class GameScene extends Phaser.Scene {
     this.deaths++;
     this.hud.setDeaths(this.deaths);
     this.shake(140, 0.008);
-    this.time.delayedCall(TUNING.respawnDelayMs, () => {
-      this.player.respawn(this.respawnPoint.x, this.respawnPoint.y);
+    // Timed by a tween, not this.time: that clock averages frame times, so after a few slow
+    // frames it runs fast, and the respawn came before the death fade had finished.
+    this.tweens.addCounter({
+      duration: TUNING.respawnDelayMs,
+      onComplete: () => this.player.respawn(this.respawnPoint.x, this.respawnPoint.y),
     });
   }
 
