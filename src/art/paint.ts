@@ -43,14 +43,13 @@ export function polygon(c: Ctx, points: Pt[]): void {
   c.closePath();
 }
 
-/** Draw something three times, one width apart, so shapes crossing an edge tile seamlessly. */
-export function wrapped(c: Ctx, width: number, draw: () => void): void {
-  for (const dx of [-width, 0, width]) {
-    c.save();
-    c.translate(dx, 0);
-    draw();
-    c.restore();
-  }
+/** Fill everything below an outline. */
+export function land(c: Ctx, w: number, h: number, top: (x: number) => number, fill: string | CanvasGradient): void {
+  const line: Pt[] = [];
+  for (let x = -4; x <= w + 4; x += 2) line.push([x, top(x)]);
+  polygon(c, [...line, [w + 4, h], [-4, h]]);
+  c.fillStyle = fill;
+  c.fill();
 }
 
 /**

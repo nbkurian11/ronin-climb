@@ -1,79 +1,79 @@
 // The game's ONLY colours. Every piece of art and UI picks from this list.
 // Rule of thumb:
-//   UI          -> ink..mist     (dark panels, outlines, borders)
-//   background  -> the sunset, violet and dawn groups (never used for platforms)
-//   terrain     -> stone..snow   (mid tones, always with a light top edge)
-//   good things -> moon, gold, scarf (player, lanterns, goal, UI highlights)
-//   danger      -> red, blood    (ONLY things that hurt you; the shrine gate is the one exception)
+//   UI          -> ink, teal, tan     (dark panels, outlines, borders)
+//   background  -> sky..leafBrown     (soft and hazy far away, dark teal up close)
+//   terrain     -> stone..snow        (warm, always with a light top edge)
+//   good things -> moon, gold, scarf  (player, lanterns, goal, UI highlights)
+//   danger      -> red, blood         (ONLY things that hurt you)
 
 export const PALETTE = {
   white: 0xffffff,
   // UI and outlines
-  ink: 0x0b0e1a,
-  night: 0x141a2e,
-  haze: 0x3a4a7a,
-  // Background 1, the field at sunset
-  sunsetTop: 0x1f1c50,
-  sunsetMid: 0x6a3186,
-  sunsetLow: 0xc2507a,
-  sunsetGlow: 0xf0935f,
-  farPeak: 0x7a4590,
-  farPeakLow: 0xb05f8f,
-  peak: 0x432c6c,
-  peakLow: 0x6f4486,
-  rim: 0xe08fa0,
-  cliff: 0x3a2f63,
-  cliffDark: 0x201c44,
-  hill: 0x24595a,
-  hillDark: 0x123338,
-  hillRim: 0x63a583,
-  grass: 0x0f2a30,
-  grassTip: 0x4f9468,
-  water: 0x7cc4e8,
-  waterDeep: 0x3b6fb0,
-  foam: 0xeaf8ff,
-  petal: 0xffb7cb,
-  // Background 2, the rooftops at night
-  violetTop: 0x0e1240,
-  violetMid: 0x2b2d80,
-  violetLow: 0x6a48ad,
-  tower: 0x2c2464,
-  towerDark: 0x17133c,
-  towerRim: 0x7a66c8,
-  window: 0xffb95e,
-  cloud: 0x4a4796,
-  cloudRim: 0x9d91de,
-  // Background 3, dawn above the clouds
-  dawnTop: 0x1d3380,
-  dawnMid: 0x5a5fba,
-  dawnLow: 0xc874ac,
-  dawnGlow: 0xffb592,
-  dawnCloud: 0x6d57a8,
-  dawnCloudRim: 0xffc0cc,
+  ink: 0x10262a,
+  teal: 0x5f8580,
+  // Background 1, the field on a golden afternoon
+  sky: 0xf3c877,
+  skyLow: 0xf8e4b4,
+  sun: 0xfff6da,
+  farPeak: 0xc9a368,
+  farPeakLow: 0xe6c88e,
+  midHill: 0x5f8580,
+  midHillLow: 0x86a095,
+  nearHill: 0x234b4d,
+  nearHillDark: 0x173538,
+  dryGrass: 0xb98f45,
+  dryPlume: 0xe5c583,
+  cliff: 0xa79a70,
+  cliffLow: 0x7f9384,
+  water: 0x9ccabc,
+  waterDeep: 0x6fa39a,
+  foam: 0xfdf3d6,
+  leafGold: 0xc9952f,
+  leafBrown: 0x8a5a2b,
+  // Background 2, the rooftops at late sunset
+  dusk: 0x3d6a66,
+  duskMid: 0xb58b50,
+  duskLow: 0xe2a550,
+  duskSun: 0xfbdc9c,
+  duskPeak: 0xa88149,
+  farRoof: 0x6f8468,
+  farRoofLow: 0xa9925a,
+  nearRoof: 0x23484a,
+  nearRoofLight: 0x47736e,
+  roofHaze: 0x6f8d78,
+  // Background 3, above the clouds on a pale gold morning
+  morning: 0xe2bf7e,
+  morningLow: 0xf7e4b8,
+  morningPeak: 0xa3ad8c,
+  cloudFar: 0xecd3a2,
+  cloud: 0xf9ecca,
+  cloudShade: 0xe6cf9f,
   // Terrain
-  stone: 0x5b6684,
-  stoneDark: 0x343c58,
-  stoneLight: 0x9aa7c7,
-  wood: 0x7d4f2e,
-  woodDark: 0x4a2c1b,
-  tan: 0xd09a60,
-  moss: 0x4f9a55,
-  leaf: 0x9fd86a,
-  roofTile: 0x3f8f9a,
-  roofLight: 0x86d3d6,
-  snow: 0xf3e6f5,
+  stone: 0x85745a,
+  stoneDark: 0x4d4030,
+  stoneLight: 0xcbb994,
+  wood: 0x5b3a22,
+  woodDark: 0x3a2414,
+  tan: 0xd6a766,
+  strawGrass: 0xc79a45,
+  strawTip: 0xf4d88f,
+  roofTile: 0x3f7f82,
+  roofLight: 0x9fd0c6,
+  snow: 0xf6ead2,
   // Player, safe things, goal
-  moon: 0xf4ecd0,
+  moon: 0xfff0c2,
   gold: 0xf2c14e,
   straw: 0xc98f3f,
   skin: 0xe0a97e,
-  robe: 0x6f7fb8,
-  robeDark: 0x46548a,
-  scarf: 0x35c2b0,
-  scarfDark: 0x1d7f7c,
-  gate: 0xd2473a,
+  robe: 0x1f3438,
+  robeDark: 0x14252a,
+  scarf: 0x8fdcc6,
+  scarfDark: 0x4f9c8e,
+  spirit: 0x1f858a, // the ghost
+  window: 0xffc766,
   // Danger only
   red: 0xea4242,
+  redLight: 0xff9068,
   blood: 0x8a1f30,
 } as const;
 

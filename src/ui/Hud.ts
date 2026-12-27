@@ -47,7 +47,7 @@ export class Hud {
     pin(panel(scene, px, top, pw, ph));
     this.barTop = top + 22;
     this.barH = ph - 60;
-    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.haze)); // track
+    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.teal)); // track
     pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
     this.ghostDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4, PALETTE.water, 0.7).setVisible(false));
     this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
@@ -77,24 +77,27 @@ export class Hud {
   flash(message: string): void {
     const W = VIEW.w;
     const t = pin(text(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
-    this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
+    const box = pin(panel(this.scene, W / 2 - t.width / 2 - 12, 94, t.width + 24, 32)).setDepth(DEPTH - 1); // the sky is too bright for words alone
+    const gone = () => (t.destroy(), box.destroy());
+    this.scene.tweens.add({ targets: [t, box], alpha: 0, y: '-=14', delay: 600, duration: 500, onComplete: gone });
   }
 
   /** Returns the panel's right edge, so other things can keep clear of it. */
   showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): number {
     const s = this.scene;
-    const { w: W, h: H } = VIEW;
+    const H = VIEW.h;
     const w = 440;
     const h = 262;
-    const x = (W - w) / 2;
+    const x = 222; // a little left of the middle, so the gate stays in view
+    const cx = x + w / 2;
     const y = (H - h) / 2;
     pin(panel(s, x, y, w, h, 0.85));
-    pin(text(s, W / 2, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
     const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
-    pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
     return x + w;
   }
 }

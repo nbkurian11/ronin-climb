@@ -20,10 +20,10 @@ export class MenuScene extends Phaser.Scene {
     const { w: W, h: H } = VIEW;
     useView(this);
     const cx = W / 2;
-    this.background = new Background(this); // static: the moonlit field
+    this.background = new Background(this); // static: the golden field
 
-    text(this, cx, 34, 'Ronin Climb', 'moon', 'title').setOrigin(0.5, 0);
-    text(this, cx, 100, 'Cut through the oni. Reach the shrine.', 'moon').setOrigin(0.5, 0);
+    text(this, cx, 34, 'Ronin Climb', 'ink', 'title').setOrigin(0.5, 0);
+    text(this, cx, 100, 'Cut through the oni. Reach the shrine.', 'ink').setOrigin(0.5, 0);
     playPose(fit(this.add.sprite(cx, 176, 'ronin-idle-0')), 'idle');
 
     // Controls card

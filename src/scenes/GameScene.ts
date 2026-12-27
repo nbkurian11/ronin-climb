@@ -121,6 +121,7 @@ export class GameScene extends Phaser.Scene {
           }
 
           case 'F':
+            fit(this.add.image(x, floorY - 50, 'halo')).setDepth(-1); // behind everything, so it never washes out an oni
             fit(this.add.image(x, floorY, 'torii').setOrigin(0.5, 1));
             finish = this.add.zone(x, floorY - 40, 40, 80);
             goalY = floorY - 24;
@@ -136,7 +137,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setDepth(4);
     this.recorder = new Recorder();
     const bestRun = settings.ghost ? loadBestRun() : undefined;
-    this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.water, 'Your best run');
+    this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.spirit, 'Your best run');
 
     // --- Feedback: the player says what happened, the scene adds sound and dust ---
     this.dust = this.add.particles(0, 0, 'spark', {

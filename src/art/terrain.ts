@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { css, type ColorName } from '../config/palette';
+import { RES } from '../config/view';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { fit, paint, polygon, rng, vertical, type Ctx } from './paint';
 
@@ -11,10 +12,10 @@ const COLS = LEVEL_1[0].length;
 const at = (c: number, r: number) => LEVEL_1[r]?.[c] ?? '#';
 
 type Theme = { top: ColorName; light: ColorName; grass: boolean };
-/** Moss in the garden, tiles on the rooftops, and snow above the clouds. */
+/** Dry grass in the field, tiles on the rooftops, and snow above the clouds. */
 function theme(r: number): Theme {
   const height = LEVEL_1.length - 1 - r;
-  if (height < 34) return { top: 'moss', light: 'leaf', grass: true };
+  if (height < 34) return { top: 'strawGrass', light: 'strawTip', grass: true };
   if (height < 58) return { top: 'roofTile', light: 'roofLight', grass: false };
   return { top: 'snow', light: 'white', grass: false };
 }
@@ -22,7 +23,6 @@ function theme(r: number): Theme {
 function rock(c: Ctx, col: number, r: number): void {
   const x = col * TILE;
   const y = r * TILE;
-  const rand = rng(col * 131 + r * 977);
   c.fillStyle = css('stoneDark');
   c.fillRect(x - 0.5, y - 0.5, TILE + 1, TILE + 1);
   // Two courses of stone blocks per tile. Every other course is shifted by half a block.
@@ -41,16 +41,6 @@ function rock(c: Ctx, col: number, r: number): void {
       c.roundRect(bx + 0.8, by + 0.8, TILE - 1.6, 14.4, 3.5);
       c.fill();
     }
-  }
-  if (rand() < 0.3) {
-    c.strokeStyle = css('stoneDark', 0.7); // the odd crack
-    c.lineWidth = 0.9;
-    const cx = x + 6 + rand() * 18;
-    c.beginPath();
-    c.moveTo(cx, y + 5);
-    c.lineTo(cx + 3, y + 11);
-    c.lineTo(cx - 1, y + 17);
-    c.stroke();
   }
   c.restore();
 }
@@ -76,7 +66,7 @@ function surface(c: Ctx, col: number, r: number): void {
   c.lineWidth = 1.2;
   for (let i = 0; i < 9; i++) {
     const gx = x + rand() * TILE;
-    c.strokeStyle = css(rand() < 0.5 ? 'leaf' : 'moss');
+    c.strokeStyle = css(rand() < 0.5 ? 'strawTip' : 'strawGrass');
     c.beginPath();
     c.moveTo(gx, y + 1);
     c.quadraticCurveTo(gx, y - 3, gx + (rand() - 0.5) * 6, y - 3 - rand() * 4);
@@ -93,7 +83,7 @@ function ledge(c: Ctx, col: number, r: number): void {
   c.fillStyle = vertical(c, y + 9, y + 20, [[0, css('woodDark')], [1, css('wood')]]);
   polygon(c, [[x + 11, y + 9], [x + 21, y + 9], [x + 18, y + 19], [x + 14, y + 19]]); // bracket
   c.fill();
-  c.fillStyle = vertical(c, y, y + 11, [[0, css('moon')], [0.18, css('tan')], [0.6, css('wood')], [1, css('woodDark')]]);
+  c.fillStyle = vertical(c, y, y + 11, [[0, css('moon')], [0.2, css('moon')], [0.26, css('tan')], [0.34, css('wood')], [1, css('wood')]]);
   c.beginPath();
   c.roundRect(x, y, TILE, 11, [first ? 4 : 0, last ? 4 : 0, last ? 4 : 0, first ? 4 : 0]);
   c.fill();
@@ -149,7 +139,24 @@ export function createTerrainArt(scene: Phaser.Scene): void {
     });
 }
 
+/**
+ * Show the level. Most of each chunk is empty air, and drawing empty pixels still costs time,
+ * so only the parts with something in them are shown. The pieces never overlap.
+ */
 export function addTerrain(scene: Phaser.Scene): void {
-  for (let start = 0; start < LEVEL_1.length; start += CHUNK_ROWS)
-    fit(scene.add.image(0, start * TILE, `terrain-${start}`).setOrigin(0));
+  // Grass and overhangs reach into the tile above and below, so those count as filled too.
+  const filled = (col: number, r: number) => [r - 1, r, r + 1].some((row) => LEVEL_1[row] && '#=^'.includes(at(col, row)));
+  for (let start = 0; start < LEVEL_1.length; start += CHUNK_ROWS) {
+    const key = `terrain-${start}`;
+    const texture = scene.textures.get(key);
+    for (let r = start; r < Math.min(start + CHUNK_ROWS, LEVEL_1.length); r++)
+      for (let col = 0; col < COLS; col++) {
+        if (!filled(col, r)) continue;
+        const from = col;
+        while (col + 1 < COLS && filled(col + 1, r)) col++;
+        const frame = `${from},${r}`;
+        if (!texture.has(frame)) texture.add(frame, 0, from * TILE * RES, (r - start) * TILE * RES, (col + 1 - from) * TILE * RES, TILE * RES);
+        fit(scene.add.image(from * TILE, r * TILE, key, frame).setOrigin(0));
+      }
+  }
 }

@@ -4,7 +4,7 @@ A small platformer. Cut through the oni, dodge the spikes, and climb to the shri
 
 **Play it: https://nbkurian11.github.io/ronin-climb/** (needs a keyboard)
 
-![The ronin slashing at an oni in a field at sunset, with a waterfall behind](docs/screenshot.png)
+![The ronin slashing at an oni in a golden autumn field, with a waterfall behind](docs/screenshot.png)
 
 ## Controls
 
