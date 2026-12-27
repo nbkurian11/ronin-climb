@@ -27,10 +27,17 @@ export const TUNING = {
   slashReach: 52, // how far in front of you the blade hits
   slashHeight: 48, // how tall the blade's hit area is
 
+  // Feedback (these change how it looks, not how it plays, except hitStopMs)
+  slashPoseMs: 180, // how long the swing animation shows
+  hardLandingSpeed: 380, // falling faster than this makes dust and a crouch
+  landPoseMs: 90, // how long the crouch shows (running cancels it)
+  hitStopMs: 45, // the action freezes this long when you cut an oni
+
   // Enemies and death
   oniSpeed: 90, // patrol speed of the oni
   respawnDelayMs: 450, // pause between dying and reappearing at the checkpoint
 
   // Camera
+  cameraLookUp: 40, // show this much more of what's above you, since you're climbing
   cameraLerp: 0.15, // 0..1, how quickly the camera catches up (1 = locked on)
 } as const;

@@ -1,9 +1,14 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
 import { TUNING } from '../config/tuning';
 import { Controls } from '../input/controls';
+import { fit } from '../art/paint';
+import { addTerrain } from '../art/terrain';
+import { useView, VIEW } from '../config/view';
+import { PALETTE } from '../config/palette';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
-import { Player } from '../objects/Player';
+import { Player, PLAYER_EVENT } from '../objects/Player';
 import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
 import { settings } from '../util/settings';
@@ -18,10 +23,13 @@ export class GameScene extends Phaser.Scene {
   private player!: Player;
   private controls!: Controls;
   private enemies: Oni[] = [];
+  private camLimit: Point = { x: 0, y: 0 };
   private respawnPoint: Point = { x: 0, y: 0 };
   private won = false;
   private elapsedMs = 0;
   private deaths = 0;
+  private hitStopMs = 0; // > 0 while the action is frozen after a kill
+  private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private hud!: Hud;
   private background!: Background;
   private restartKey!: Phaser.Input.Keyboard.Key;
@@ -38,19 +46,23 @@ export class GameScene extends Phaser.Scene {
     this.won = false;
     this.elapsedMs = 0;
     this.deaths = 0;
+    this.hitStopMs = 0;
 
     const rows = LEVEL_1;
     const worldW = rows[0].length * TILE;
     const worldH = rows.length * TILE;
     const at = (c: number, r: number) => rows[r]?.[c] ?? '#';
 
+    useView(this);
     this.background = new Background(this, worldH);
 
-    // --- Tilemap: turn the text grid into a 2D array of tile indexes ---
+    // --- Tilemap: turn the text grid into a 2D array of tile indexes.
+    // It's invisible and only does collisions; addTerrain() shows the painted version. ---
+    addTerrain(this);
     const data = rows.map((row) => [...row].map((ch) => (ch === '#' ? ROCK : ch === '=' ? LEDGE : -1)));
     const map = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE });
     const tileset = map.addTilesetImage('tiles')!;
-    const layer = map.createLayer(0, tileset, 0, 0)!;
+    const layer = map.createLayer(0, tileset, 0, 0)!.setVisible(false);
     layer.setCollision([ROCK, LEDGE]);
     // One-way ledges: only the TOP face collides (left, right, up, down).
     layer.forEachTile((t) => {
@@ -60,7 +72,6 @@ export class GameScene extends Phaser.Scene {
     // --- Spawn everything else from the grid ---
     const spikes = this.physics.add.staticGroup();
     const lanterns = this.physics.add.staticGroup();
-    const spikeArt = this.add.graphics();
     let finish: Phaser.GameObjects.Zone | undefined;
     let goalY = 0;
 
@@ -75,11 +86,6 @@ export class GameScene extends Phaser.Scene {
             break;
 
           case '^': {
-            spikeArt.fillStyle(0xd9d9e0);
-            for (let i = 0; i < 3; i++) {
-              const sx = c * TILE + i * 10.67;
-              spikeArt.fillTriangle(sx, floorY, sx + 5.33, floorY - 14, sx + 10.67, floorY);
-            }
             // Hitbox a bit smaller than the art, so near-misses feel fair.
             const zone = this.add.zone(x, floorY - 5, 24, 10);
             spikes.add(zone);
@@ -100,12 +106,13 @@ export class GameScene extends Phaser.Scene {
 
           case 'C': {
             const lantern = lanterns.create(x, floorY - 18, 'lantern_off') as Phaser.Physics.Arcade.Sprite;
+            fit(lantern).refreshBody(); // static bodies don't follow a size change by themselves
             lantern.setData('lit', false);
             break;
           }
 
           case 'F':
-            this.drawTorii(x, floorY);
+            fit(this.add.image(x, floorY, 'torii').setOrigin(0.5, 1));
             finish = this.add.zone(x, floorY - 40, 40, 80);
             goalY = floorY - 24;
             this.physics.add.existing(finish, true);
@@ -118,6 +125,20 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
     this.player.setDepth(4);
 
+    // --- Feedback: the player says what happened, the scene adds sound and dust ---
+    this.dust = this.add.particles(0, 0, 'spark', {
+      speedX: { min: -70, max: 70 },
+      speedY: { min: -50, max: -5 },
+      lifespan: 260,
+      scale: { start: 1.1, end: 0 },
+      tint: PALETTE.snow,
+      emitting: false,
+    });
+    const puff = (count: number) => this.dust.emitParticleAt(this.player.x, this.player.body.bottom, count);
+    this.player.on(PLAYER_EVENT.jump, () => (sfx.jump(), puff(4)));
+    this.player.on(PLAYER_EVENT.land, () => (sfx.land(), puff(8)));
+    this.player.on(PLAYER_EVENT.slash, () => sfx.slash());
+
     // --- Collisions and triggers ---
     this.physics.add.collider(this.player, layer);
     this.physics.add.overlap(this.player, spikes, () => this.killPlayer());
@@ -125,16 +146,23 @@ export class GameScene extends Phaser.Scene {
       const lantern = l as Phaser.Physics.Arcade.Sprite;
       if (lantern.getData('lit')) return;
       lantern.setData('lit', true).setTexture('lantern_on');
-      this.respawnPoint = { x: lantern.x, y: lantern.y - 6 };
+      const glow = this.add.image(lantern.x, lantern.y - 3, 'glow').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.9);
+      this.tweens.add({ targets: fit(glow), alpha: 0.6, duration: 900, ease: 'Sine.inOut', yoyo: true, repeat: -1 });
+      // Only ever move the respawn point UP: lighting a lantern you skipped earlier
+      // must not cost you a higher checkpoint.
+      if (lantern.y - 6 < this.respawnPoint.y) this.respawnPoint = { x: lantern.x, y: lantern.y - 6 };
+      sfx.checkpoint();
       this.hud.flash('Checkpoint');
     });
     if (finish) this.physics.add.overlap(this.player, finish, () => this.reachFinish());
 
     // --- World + camera ---
     this.physics.world.setBounds(0, 0, worldW, worldH);
-    const cam = this.cameras.main;
-    cam.setBounds(0, 0, worldW, worldH);
-    cam.startFollow(this.player, true, TUNING.cameraLerp, TUNING.cameraLerp);
+    this.camLimit = { x: worldW - VIEW.w, y: worldH - VIEW.h };
+    this.moveCamera(Infinity); // start on the player
+    const follow = (_time: number, delta: number) => this.moveCamera(delta);
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, follow); // after physics has moved the player
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
 
     this.hud = new Hud(this, this.respawnPoint.y, goalY);
 
@@ -156,11 +184,21 @@ export class GameScene extends Phaser.Scene {
       this.scene.pause(); // ...and freeze this scene (physics, timers, update)
       return;
     }
-    if (this.won) return;
+    if (this.won) {
+      this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
+      return;
+    }
 
     // The timer keeps running while you're dead: deaths cost time.
     this.elapsedMs += delta;
     this.hud.update(this.elapsedMs, this.player.y);
+
+    // Hit stop: freeze the action for a moment after a kill, so the cut has weight.
+    if (this.hitStopMs > 0) {
+      this.hitStopMs -= delta;
+      if (this.hitStopMs > 0) return;
+      this.physics.resume();
+    }
 
     this.player.update(this.controls, delta);
     this.enemies.forEach((e) => e.update());
@@ -170,9 +208,12 @@ export class GameScene extends Phaser.Scene {
     if (this.player.isSlashing) {
       const hb = this.player.slashHitbox;
       for (const oni of this.enemies) {
-        if (oni.alive && Phaser.Geom.Intersects.RectangleToRectangle(hb, oni.getBounds())) {
-          oni.slay();
+        if (oni.alive && Phaser.Geom.Intersects.RectangleToRectangle(hb, oni.cutArea)) {
+          oni.slay(this.player.facing);
+          sfx.kill();
           this.shake(70, 0.004);
+          this.hitStopMs = TUNING.hitStopMs;
+          this.physics.pause();
         }
       }
       this.enemies = this.enemies.filter((e) => e.alive);
@@ -183,6 +224,7 @@ export class GameScene extends Phaser.Scene {
   private killPlayer(): void {
     if (this.player.dead || this.won) return;
     this.player.die();
+    sfx.die();
     this.deaths++;
     this.hud.setDeaths(this.deaths);
     this.shake(140, 0.008);
@@ -194,8 +236,8 @@ export class GameScene extends Phaser.Scene {
   private reachFinish(): void {
     if (this.won || this.player.dead) return;
     this.won = true;
-    this.player.body.stop();
-    this.player.body.setAllowGravity(false);
+    this.player.rest();
+    sfx.win();
 
     const best = loadBest();
     const isNewBest = best === null || this.elapsedMs < best;
@@ -210,14 +252,13 @@ export class GameScene extends Phaser.Scene {
     if (settings.shake) this.cameras.main.shake(durationMs, intensity);
   }
 
-  private drawTorii(x: number, floorY: number): void {
-    const g = this.add.graphics();
-    g.fillStyle(0xc7372f);
-    g.fillRect(x - 34, floorY - 84, 8, 84); // left post
-    g.fillRect(x + 26, floorY - 84, 8, 84); // right post
-    g.fillRect(x - 44, floorY - 92, 88, 9); // top beam (kasagi)
-    g.fillRect(x - 36, floorY - 70, 72, 6); // lower beam (nuki)
-    g.fillStyle(0x1b1b26);
-    g.fillRect(x - 44, floorY - 95, 88, 3);
+  /** Glide toward the player, looking a bit above them, without showing past the level's edges. */
+  private moveCamera(deltaMs: number): void {
+    const cam = this.cameras.main;
+    const x = Phaser.Math.Clamp(this.player.x - VIEW.w / 2, 0, this.camLimit.x);
+    const y = Phaser.Math.Clamp(this.player.y - VIEW.h / 2 - TUNING.cameraLookUp, 0, this.camLimit.y);
+    // cameraLerp is "per frame at 60 fps"; this makes it feel the same at any frame rate.
+    const t = 1 - (1 - TUNING.cameraLerp) ** ((deltaMs * 60) / 1000);
+    cam.setScroll(cam.scrollX + (x - cam.scrollX) * t, cam.scrollY + (y - cam.scrollY) * t);
   }
 }

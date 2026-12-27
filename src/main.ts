@@ -1,18 +1,23 @@
 import Phaser from 'phaser';
+import { RES, VIEW } from './config/view';
 import { TUNING } from './config/tuning';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { PauseScene } from './scenes/PauseScene';
+import { phoneNote } from './ui/phoneNote';
+import { loadFonts } from './ui/text';
+
+await phoneNote(); // on phones, wait here until the player says they have a keyboard
+await loadFonts();
 
 // The game config: canvas size, renderer, physics engine, and which scenes exist.
 const game = new Phaser.Game({
   type: Phaser.AUTO, // WebGL if available, otherwise Canvas
   parent: 'game', // the <div id="game"> in index.html
-  width: 960,
-  height: 540,
+  width: VIEW.w * RES,
+  height: VIEW.h * RES,
   backgroundColor: '#1b1b26',
-  pixelArt: true, // crisp edges when the canvas is scaled up
   scale: {
     mode: Phaser.Scale.FIT, // scale to fit the window, keep aspect ratio
     autoCenter: Phaser.Scale.CENTER_BOTH,

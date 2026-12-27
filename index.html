@@ -8,10 +8,33 @@
     <style>
       html, body { margin: 0; height: 100%; background: #0d0d12; }
       #game { width: 100vw; height: 100vh; }
+      #loading {
+        position: fixed; inset: 0; display: grid; place-items: center;
+        color: #f4ecd0; background: #0b0e1a; font: 20px Georgia, serif;
+      }
+      #phone-note {
+        position: fixed; inset: 0; box-sizing: border-box; padding: 24px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+        text-align: center; color: #f4ecd0; background: #0b0e1a;
+        font: 18px/1.5 ui-monospace, Menlo, Consolas, monospace;
+      }
+      #phone-note[hidden] { display: none; }
+      #phone-note h1 { margin: 0; font-size: 28px; color: #f2c14e; }
+      #phone-note p { margin: 0; max-width: 24em; }
+      #phone-note button {
+        padding: 12px 20px; font: inherit; color: inherit;
+        background: #1e2744; border: 2px solid #34426b; cursor: pointer;
+      }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="loading">Painting the mountain...</div>
+    <div id="phone-note" hidden>
+      <h1>Ronin Climb</h1>
+      <p>Best on a computer with a keyboard. The game has no touch controls.</p>
+      <button type="button">I have a keyboard</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

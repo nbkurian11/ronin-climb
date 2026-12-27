@@ -1,21 +1,24 @@
 // Player settings, saved in localStorage (wrapped in try/catch: storage can be blocked).
-const SHAKE_KEY = 'ronin-climb:shake';
+// Both are on unless the player has turned them off.
+type Name = 'shake' | 'sound';
+const key = (name: Name) => `ronin-climb:${name}`;
 
 export const settings = {
-  shake: load(),
-  toggleShake(): void {
-    this.shake = !this.shake;
+  shake: load('shake'),
+  sound: load('sound'),
+  toggle(name: Name): void {
+    this[name] = !this[name];
     try {
-      localStorage.setItem(SHAKE_KEY, this.shake ? '1' : '0');
+      localStorage.setItem(key(name), this[name] ? '1' : '0');
     } catch {
       /* setting just won't persist */
     }
   },
 };
 
-function load(): boolean {
+function load(name: Name): boolean {
   try {
-    return localStorage.getItem(SHAKE_KEY) !== '0'; // default: on
+    return localStorage.getItem(key(name)) !== '0';
   } catch {
     return true;
   }

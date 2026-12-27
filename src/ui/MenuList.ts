@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { pixelText, setTextColor } from './font';
+import { sfx } from '../audio/sfx';
+import { css } from '../config/palette';
+import { text } from './text';
 
 export interface MenuItem {
   /** A function, so labels like "SHAKE: ON" can change after being chosen. */
@@ -16,8 +18,8 @@ const ROW_H = 24;
  */
 export class MenuList {
   private index = 0;
-  private texts: Phaser.GameObjects.BitmapText[];
-  private cursor: Phaser.GameObjects.BitmapText;
+  private texts: Phaser.GameObjects.Text[];
+  private cursor: Phaser.GameObjects.Text;
 
   constructor(
     scene: Phaser.Scene,
@@ -26,8 +28,8 @@ export class MenuList {
     private items: MenuItem[],
     onBack?: () => void,
   ) {
-    this.texts = items.map((_, i) => pixelText(scene, x, y + i * ROW_H, ''));
-    this.cursor = pixelText(scene, x - 20, y, '*', 'gold');
+    this.texts = items.map((_, i) => text(scene, x, y + i * ROW_H, ''));
+    this.cursor = text(scene, x - 20, y, '▸', 'gold');
     this.refresh();
 
     // Listeners on the scene's keyboard are removed automatically when the scene shuts down.
@@ -35,18 +37,21 @@ export class MenuList {
       if (['ArrowUp', 'KeyW'].includes(e.code)) this.move(-1);
       else if (['ArrowDown', 'KeyS'].includes(e.code)) this.move(1);
       else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) {
-        this.items[this.index].action();
+        const { action } = this.items[this.index];
+        action();
+        sfx.menuSelect(); // after the action, so turning sound on is audible and turning it off is silent
         this.refresh();
       } else if (e.code === 'Escape' && onBack) onBack();
     });
   }
 
   /** Every created object, so callers can set depth/scrollFactor on all of them. */
-  get objects(): Phaser.GameObjects.BitmapText[] {
+  get objects(): Phaser.GameObjects.Text[] {
     return [...this.texts, this.cursor];
   }
 
   private move(dir: number): void {
+    sfx.menuMove();
     this.index = (this.index + dir + this.items.length) % this.items.length;
     this.refresh();
   }
@@ -55,8 +60,8 @@ export class MenuList {
     this.items.forEach((item, i) => {
       const t = this.texts[i];
       if (!t.active) return; // scene may be shutting down after an action
-      t.setText(item.label().toUpperCase());
-      setTextColor(t, i === this.index ? 'gold' : 'moon');
+      t.setText(item.label());
+      t.setColor(css(i === this.index ? 'gold' : 'moon'));
     });
     if (this.cursor.active) this.cursor.setPosition(this.x - 20, this.y + this.index * ROW_H);
   }

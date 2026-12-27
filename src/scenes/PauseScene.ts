@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/palette';
-import { pixelText } from '../ui/font';
+import { useView, VIEW } from '../config/view';
 import { MenuList } from '../ui/MenuList';
 import { panel } from '../ui/panel';
+import { text } from '../ui/text';
 import { settings } from '../util/settings';
 
 // Runs ON TOP of the paused Game scene (scene.launch), so the level stays visible behind it.
@@ -13,12 +14,13 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width: W, height: H } = this.scale;
+    const { w: W, h: H } = VIEW;
+    useView(this);
     this.add.rectangle(W / 2, H / 2, W, H, PALETTE.ink, 0.55); // dim the game
     const w = 300;
-    const h = 236;
+    const h = 252;
     panel(this, (W - w) / 2, (H - h) / 2, w, h, 0.92);
-    pixelText(this, W / 2, (H - h) / 2 + 22, 'PAUSED', 'gold', 3).setOrigin(0.5, 0);
+    text(this, W / 2, (H - h) / 2 + 12, 'Paused', 'gold', 'title').setOrigin(0.5, 0);
 
     const resume = () => {
       this.scene.resume('Game');
@@ -27,11 +29,12 @@ export class PauseScene extends Phaser.Scene {
     new MenuList(
       this,
       W / 2 - 64,
-      (H - h) / 2 + 100,
+      (H - h) / 2 + 92,
       [
         { label: () => 'Resume', action: resume },
         { label: () => 'Restart', action: () => this.scene.start('Game') }, // restarts Game, stops Pause
-        { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggleShake() },
+        { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
+        { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggle('shake') },
         {
           label: () => 'Menu',
           action: () => {
