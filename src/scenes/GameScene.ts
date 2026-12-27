@@ -8,9 +8,13 @@ import { useView, VIEW } from '../config/view';
 import { PALETTE } from '../config/palette';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
+import { Ghost } from '../objects/Ghost';
 import { Player, PLAYER_EVENT } from '../objects/Player';
 import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
+import { loadBestRun, saveBestRun } from '../replay/bestRun';
+import { Recorder } from '../replay/recording';
+import type { Snapshot } from '../replay/snapshot';
 import { settings } from '../util/settings';
 import { loadBest, saveBest } from '../util/time';
 
@@ -30,6 +34,10 @@ export class GameScene extends Phaser.Scene {
   private deaths = 0;
   private hitStopMs = 0; // > 0 while the action is frozen after a kill
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private recorder!: Recorder;
+  private ghost?: Ghost;
+  private ghostMs = 0; // like elapsedMs, but keeps going on the win screen
+  private finishY = 0; // where you stand at the gate
   private hud!: Hud;
   private background!: Background;
   private restartKey!: Phaser.Input.Keyboard.Key;
@@ -45,6 +53,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = [];
     this.won = false;
     this.elapsedMs = 0;
+    this.ghostMs = 0;
     this.deaths = 0;
     this.hitStopMs = 0;
 
@@ -115,6 +124,7 @@ export class GameScene extends Phaser.Scene {
             fit(this.add.image(x, floorY, 'torii').setOrigin(0.5, 1));
             finish = this.add.zone(x, floorY - 40, 40, 80);
             goalY = floorY - 24;
+            this.finishY = floorY - 20;
             this.physics.add.existing(finish, true);
             break;
         }
@@ -124,6 +134,9 @@ export class GameScene extends Phaser.Scene {
     this.controls = new Controls(this);
     this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
     this.player.setDepth(4);
+    this.recorder = new Recorder();
+    const bestRun = settings.ghost ? loadBestRun() : undefined;
+    this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.water);
 
     // --- Feedback: the player says what happened, the scene adds sound and dust ---
     this.dust = this.add.particles(0, 0, 'spark', {
@@ -160,7 +173,10 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, worldW, worldH);
     this.camLimit = { x: worldW - VIEW.w, y: worldH - VIEW.h };
     this.moveCamera(Infinity); // start on the player
-    const follow = (_time: number, delta: number) => this.moveCamera(delta);
+    const follow = (_time: number, delta: number) => {
+      if (!this.won) this.recorder.add(this.snapshot());
+      this.moveCamera(delta);
+    };
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, follow); // after physics has moved the player
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
 
@@ -171,7 +187,9 @@ export class GameScene extends Phaser.Scene {
     this.pauseKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     // Keys released while paused never send their 'up' event to this scene,
     // so forget all key states when we come back.
-    this.events.on('resume', () => kb.resetKeys());
+    const forgetKeys = () => kb.resetKeys();
+    this.events.on('resume', forgetKeys);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('resume', forgetKeys));
   }
 
   update(_time: number, delta: number): void {
@@ -184,6 +202,8 @@ export class GameScene extends Phaser.Scene {
       this.scene.pause(); // ...and freeze this scene (physics, timers, update)
       return;
     }
+    this.ghostMs += delta;
+    this.ghost?.show(this.ghostMs);
     if (this.won) {
       this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
       return;
@@ -191,7 +211,7 @@ export class GameScene extends Phaser.Scene {
 
     // The timer keeps running while you're dead: deaths cost time.
     this.elapsedMs += delta;
-    this.hud.update(this.elapsedMs, this.player.y);
+    this.hud.update(this.elapsedMs, this.player.y, this.ghost?.y);
 
     // Hit stop: freeze the action for a moment after a kill, so the cut has weight.
     if (this.hitStopMs > 0) {
@@ -241,7 +261,11 @@ export class GameScene extends Phaser.Scene {
 
     const best = loadBest();
     const isNewBest = best === null || this.elapsedMs < best;
-    if (isNewBest) saveBest(this.elapsedMs);
+    const run = this.recorder.finish({ ...this.snapshot(), y: this.finishY }); // on the ground, even if you jumped in
+    if (isNewBest) {
+      saveBest(this.elapsedMs);
+      saveBestRun(run);
+    }
 
     this.hud.update(this.elapsedMs, this.player.y);
     this.hud.showWin(this.elapsedMs, this.deaths, best, isNewBest);
@@ -250,6 +274,11 @@ export class GameScene extends Phaser.Scene {
   /** Camera shake that respects the player's Shake setting. */
   private shake(durationMs: number, intensity: number): void {
     if (settings.shake) this.cameras.main.shake(durationMs, intensity);
+  }
+
+  private snapshot(): Snapshot {
+    const { x, y, facing, pose } = this.player;
+    return { t: this.elapsedMs, x, y, facing, pose };
   }
 
   /** Glide toward the player, looking a bit above them, without showing past the level's edges. */

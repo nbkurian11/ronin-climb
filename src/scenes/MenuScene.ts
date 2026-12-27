@@ -44,8 +44,9 @@ export class MenuScene extends Phaser.Scene {
     });
 
     // Options
-    new MenuList(this, cx - 56, 360, [
+    new MenuList(this, cx - 56, 350, [
       { label: () => 'Start', action: () => this.scene.start('Game') },
+      { label: () => `Ghost: ${settings.ghost ? 'on' : 'off'}`, action: () => settings.toggle('ghost') },
       { label: () => `Sound: ${settings.sound ? 'on' : 'off'}`, action: () => settings.toggle('sound') },
       { label: () => `Shake: ${settings.shake ? 'on' : 'off'}`, action: () => settings.toggle('shake') },
     ]);

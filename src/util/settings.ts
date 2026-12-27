@@ -1,11 +1,12 @@
 // Player settings, saved in localStorage (wrapped in try/catch: storage can be blocked).
-// Both are on unless the player has turned them off.
-type Name = 'shake' | 'sound';
+// All are on unless the player has turned them off.
+type Name = 'shake' | 'sound' | 'ghost';
 const key = (name: Name) => `ronin-climb:${name}`;
 
 export const settings = {
   shake: load('shake'),
   sound: load('sound'),
+  ghost: load('ghost'),
   toggle(name: Name): void {
     this[name] = !this[name];
     try {
