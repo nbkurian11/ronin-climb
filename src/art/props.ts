@@ -32,9 +32,11 @@ export function createPropArt(scene: Phaser.Scene): void {
     });
   paint(scene, 'glow', 120, 120, (c) => glow(c, 60, 60, 60, css('window', 0.6), css('window', 0)));
 
-  // The torii gate. Its feet are at the bottom of the picture, in the middle.
+  paint(scene, 'halo', 260, 260, (c) => glow(c, 130, 130, 130, css('white', 0.85), css('sun', 0))); // light behind the gate
+
+  // The torii gate: the goal, so it's the brightest thing at the top. Its feet are at the bottom of the picture, in the middle.
   paint(scene, 'torii', 112, 104, (c) => {
-    const red = (y0: number, y1: number) => vertical(c, y0, y1, [[0, css('dawnGlow')], [0.3, css('gate')], [1, css('blood')]]);
+    const bright = (y0: number, y1: number) => vertical(c, y0, y1, [[0, css('white')], [0.45, css('sun')], [1, css('gold')]]);
     c.strokeStyle = css('ink', 0.8);
     c.lineWidth = 1.2;
     const part = (points: Pt[], fill: string | CanvasGradient) => {
@@ -46,13 +48,13 @@ export function createPropArt(scene: Phaser.Scene): void {
     for (const side of [-1, 1]) {
       const x = 56 + side * 30;
       const post = c.createLinearGradient(x - 5, 0, x + 5, 0);
-      post.addColorStop(0, css('dawnGlow'));
-      post.addColorStop(0.4, css('gate'));
-      post.addColorStop(1, css('blood'));
+      post.addColorStop(0, css('white'));
+      post.addColorStop(0.5, css('sun'));
+      post.addColorStop(1, css('gold'));
       part([[x - 4 - side * 2, 18], [x + 4 - side * 2, 18], [x + 5, 104], [x - 5, 104]], post);
       part([[x - 6.5, 96], [x + 6.5, 96], [x + 6.5, 104], [x - 6.5, 104]], css('ink'));
     }
-    part([[17, 32], [95, 32], [95, 39], [17, 39]], red(32, 39)); // lower beam
+    part([[17, 32], [95, 32], [95, 39], [17, 39]], bright(32, 39)); // lower beam
     part([[52, 19], [60, 19], [60, 33], [52, 33]], css('gold')); // plaque
     c.beginPath(); // the big curved top beam
     c.moveTo(3, 7);
@@ -61,7 +63,7 @@ export function createPropArt(scene: Phaser.Scene): void {
     c.quadraticCurveTo(56, 25, 6, 18);
     c.closePath();
     c.stroke();
-    c.fillStyle = red(8, 22);
+    c.fillStyle = bright(8, 22);
     c.fill();
     c.beginPath();
     c.moveTo(1, 3);
@@ -71,12 +73,22 @@ export function createPropArt(scene: Phaser.Scene): void {
     c.closePath();
     c.fillStyle = css('ink');
     c.fill();
-    c.strokeStyle = css('petal', 0.6);
+    c.strokeStyle = css('gold');
     c.lineWidth = 0.8;
     c.beginPath();
     c.moveTo(2, 3.6);
     c.quadraticCurveTo(56, 14.4, 110, 3.6);
     c.stroke();
+  });
+
+  // A falling leaf, painted white so each one can be given its own colour.
+  paint(scene, 'leaf', 12, 8, (c) => {
+    c.beginPath();
+    c.moveTo(0.5, 4);
+    c.quadraticCurveTo(5, -1.5, 11.5, 4);
+    c.quadraticCurveTo(5, 9.5, 0.5, 4);
+    c.fillStyle = css('white');
+    c.fill();
   });
 
   paint(scene, 'spark', 8, 8, (c) => glow(c, 4, 4, 4, css('white'), css('white', 0)));

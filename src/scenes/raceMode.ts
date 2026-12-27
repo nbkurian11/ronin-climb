@@ -6,8 +6,7 @@ import type { Snapshot } from '../../shared/snapshot';
 import { PALETTE } from '../config/palette';
 import { Ghost } from '../objects/Ghost';
 import { Pacer } from '../replay/pacer';
-import { VIEW } from '../config/view';
-import { RACE_PANEL_W, type Hud } from '../ui/Hud';
+import { RACE_PANEL, type Hud } from '../ui/Hud';
 import { formatTime } from '../util/time';
 
 /** Said when there's no way back into the race. You can always keep climbing. */
@@ -36,7 +35,7 @@ export class RaceMode {
     private hud: Hud,
   ) {
     this.startAt = client.room?.startAt ?? null;
-    this.rival = new Ghost(scene, client.rival, PALETTE.petal, 'Friend');
+    this.rival = new Ghost(scene, client.rival, PALETTE.spirit, 'Friend');
     const stop = client.onChange(() => this.roomChanged());
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     this.roomChanged(); // after a refresh, the other player may already be away or finished
@@ -91,7 +90,7 @@ export class RaceMode {
   private showResults(): void {
     const { room } = this.client;
     if (!this.mine) return;
-    this.rival.panelRight = (VIEW.w + RACE_PANEL_W) / 2;
+    this.rival.panelRight = RACE_PANEL.x + RACE_PANEL.w;
     const time = formatTime(this.mine.t);
     if (!room) return this.hud.raceResult('Finished', time, 'The connection was lost.', 'Enter  lobby      Esc  menu');
     const rivalSeat = room.you === 0 ? 1 : 0;

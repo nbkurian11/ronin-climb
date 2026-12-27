@@ -129,12 +129,12 @@ function drawRonin(c: Ctx, r: Rig): void {
 
   // Far arm, held in front of the chest.
   const farHand: Pt = [shoulder[0] + 4, shoulder[1] + 6];
-  limb(c, [shoulder, joint(shoulder, farHand, 5, -1), farHand], 3.2, 'stoneLight');
+  limb(c, [shoulder, joint(shoulder, farHand, 5, -1), farHand], 3.2, 'robeDark');
 
   // Robe, with crossed lapels and a sash.
   polygon(c, [along(-1, -4.6), along(12, -4.4), along(13.5, 0), along(12, 4.4), along(-1, 4.8)]);
-  shape(c, vertical(c, neck[1], hip[1], [[0, css('white')], [0.55, css('moon')], [1, css('stoneLight')]]));
-  c.strokeStyle = css('robeDark');
+  shape(c, css('robe'));
+  c.strokeStyle = css('moon');
   c.lineWidth = 1;
   c.beginPath();
   c.moveTo(...along(13, -2.5));
@@ -182,7 +182,7 @@ function drawRonin(c: Ctx, r: Rig): void {
   shape(c, steel);
   limb(c, [[2, -2], [2, 2]], 1.3, 'gold'); // guard
   c.restore();
-  limb(c, [shoulder, joint(shoulder, hand, 5.4, -1), hand], 3.6, 'moon');
+  limb(c, [shoulder, joint(shoulder, hand, 5.4, -1), hand], 3.6, 'robe');
   c.beginPath();
   c.arc(hand[0], hand[1], 1.7, 0, TAU);
   shape(c, css('skin'));
@@ -197,8 +197,8 @@ function drawHat(c: Ctx): void {
   c.quadraticCurveTo(5, -3, 12.5, 1);
   c.quadraticCurveTo(0, 4, -12.5, 1);
   c.closePath();
-  shape(c, vertical(c, -7, 3, [[0, css('moon')], [0.35, css('gold')], [1, css('straw')]]));
-  c.strokeStyle = css('wood', 0.45); // straw lines
+  shape(c, vertical(c, -7, 3, [[0, css('white')], [0.3, css('moon')], [0.75, css('moon')], [1, css('tan')]]));
+  c.strokeStyle = css('wood', 0.3); // straw lines
   c.lineWidth = 0.5;
   for (const x of [-8, -4, 0, 4, 8]) {
     c.beginPath();
@@ -236,12 +236,12 @@ export function createRoninArt(scene: Phaser.Scene): void {
     };
     c.filter = 'blur(3px)';
     crescent(1);
-    c.fillStyle = css('water', 0.7);
+    c.fillStyle = css('foam', 0.7);
     c.fill();
     c.filter = 'none';
     crescent(0);
     const shine = c.createLinearGradient(38, 0, 51, 0);
-    shine.addColorStop(0, css('water', 0.1));
+    shine.addColorStop(0, css('foam', 0.1));
     shine.addColorStop(1, css('white', 0.95));
     c.fillStyle = shine;
     c.fill();

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ONI_BODY } from '../art/oni';
 import { fit } from '../art/paint';
+import { PALETTE } from '../config/palette';
 import { RES } from '../config/view';
 import { TUNING } from '../config/tuning';
 
@@ -42,7 +43,7 @@ export class Oni extends Phaser.Physics.Arcade.Sprite {
       speed: { min: 80, max: 260 },
       lifespan: 400,
       scale: { start: 1.5, end: 0 },
-      tint: [0xff5533, 0xffd23f],
+      tint: [PALETTE.red, PALETTE.gold],
       emitting: false,
     });
     sparks.explode(16);

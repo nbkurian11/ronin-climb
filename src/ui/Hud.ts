@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PALETTE } from '../config/palette';
+import { css, PALETTE } from '../config/palette';
 import { VIEW } from '../config/view';
 import { TILE } from '../levels/level1';
 import { formatTime } from '../util/time';
@@ -15,8 +15,8 @@ const MARGIN = 48;
 const pin = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T) =>
   o.setScrollFactor(0).setDepth(DEPTH);
 
-/** Width of the race results panel. */
-export const RACE_PANEL_W = 500;
+/** The race results panel: a little left of the middle, so the gate stays in view. */
+export const RACE_PANEL = { x: 162, w: 500 };
 
 /** Everything drawn on top of the game: timer, deaths, height marker, messages, win screen. */
 export class Hud {
@@ -50,7 +50,7 @@ export class Hud {
     pin(panel(scene, px, top, pw, ph));
     this.barTop = top + 22;
     this.barH = ph - 60;
-    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.haze)); // track
+    pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.teal)); // track
     pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
     this.ghostDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4, PALETTE.water, 0.7).setVisible(false));
     this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
@@ -81,7 +81,7 @@ export class Hud {
   /** The big 3, 2, 1, Go! in the middle of the screen. */
   countdown(label: string, last: boolean): void {
     this.big?.destroy();
-    const t = pin(text(this.scene, VIEW.w / 2, 170, label, 'gold', 'title').setOrigin(0.5).setScale(2));
+    const t = pin(text(this.scene, VIEW.w / 2, 170, label, 'gold', 'title').setOrigin(0.5).setScale(2).setStroke(css('ink'), 5));
     this.big = t;
     if (last) this.scene.tweens.add({ targets: t, alpha: 0, delay: 350, duration: 350, onComplete: () => t.destroy() });
   }
@@ -90,7 +90,7 @@ export class Hud {
 
   /** A message that stays until it's changed. '' removes it. */
   status(message: string): void {
-    this.note ??= pin(text(this.scene, VIEW.w / 2, 24, '', 'gold').setOrigin(0.5));
+    this.note ??= pin(text(this.scene, VIEW.w / 2, 24, '', 'gold').setOrigin(0.5).setStroke(css('ink'), 5));
     this.note.setText(message);
   }
 
@@ -98,22 +98,25 @@ export class Hud {
   flash(message: string): void {
     const W = VIEW.w;
     const t = pin(text(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
-    this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: Math.max(600, message.length * 45), duration: 500, onComplete: () => t.destroy() });
+    const box = pin(panel(this.scene, W / 2 - t.width / 2 - 12, 94, t.width + 24, 32)).setDepth(DEPTH - 1); // the sky is too bright for words alone
+    const gone = () => (t.destroy(), box.destroy());
+    this.scene.tweens.add({ targets: [t, box], alpha: 0, y: '-=14', delay: Math.max(600, message.length * 45), duration: 500, onComplete: gone });
   }
 
-  private results: { box: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.Text[] } | undefined;
+  private results: { box: Phaser.GameObjects.Image; lines: Phaser.GameObjects.Text[] } | undefined;
 
   /** The end of a race. Call it again to change the words. */
   raceResult(title: string, time: string, detail: string, keys: string): void {
     const s = this.scene;
     const y = (VIEW.h - 262) / 2;
+    const cx = RACE_PANEL.x + RACE_PANEL.w / 2;
     this.results ??= {
-      box: pin(panel(s, (VIEW.w - RACE_PANEL_W) / 2, y, RACE_PANEL_W, 262, 0.85)),
+      box: pin(panel(s, RACE_PANEL.x, y, RACE_PANEL.w, 262, 0.85)),
       lines: [
-        text(s, VIEW.w / 2, y + 16, '', 'gold', 'title'),
-        text(s, VIEW.w / 2, y + 90, '', 'moon', 'title'),
-        text(s, VIEW.w / 2, y + 170, ''),
-        text(s, VIEW.w / 2, y + 214, '', 'stoneLight'),
+        text(s, cx, y + 16, '', 'gold', 'title'),
+        text(s, cx, y + 90, '', 'moon', 'title'),
+        text(s, cx, y + 170, ''),
+        text(s, cx, y + 214, '', 'stoneLight'),
       ].map((t) => pin(t.setOrigin(0.5, 0))),
     };
     [title, time, detail, keys].forEach((words, i) => this.results!.lines[i].setText(words));
@@ -122,18 +125,19 @@ export class Hud {
   /** Returns the panel's right edge, so other things can keep clear of it. */
   showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): number {
     const s = this.scene;
-    const { w: W, h: H } = VIEW;
+    const H = VIEW.h;
     const w = 440;
     const h = 262;
-    const x = (W - w) / 2;
+    const x = 222; // a little left of the middle, so the gate stays in view
+    const cx = x + w / 2;
     const y = (H - h) / 2;
     pin(panel(s, x, y, w, h, 0.85));
-    pin(text(s, W / 2, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
     const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
-    pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
     return x + w;
   }
 }

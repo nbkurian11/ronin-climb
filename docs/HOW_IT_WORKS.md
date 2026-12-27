@@ -56,9 +56,9 @@ Each stage of the project adds a section.
 
 ### The waterfall is two sliding pictures
 
-- **Chose:** two strips of streaks that repeat top to bottom, sliding down at different speeds, with particles for mist and spray.
-- **Considered:** simulating the water, or a video.
-- **Why:** two speeds are enough to look like depth, and it costs almost nothing to draw. It isn't drawn at all once you climb past it.
+- **Chose:** one strip of streaks that repeats top to bottom, shown twice and sliding down slowly, with still mist.
+- **Considered:** simulating the water, a video, or spray made of particles.
+- **Why:** it costs almost nothing to draw, and it stays calmer than the player. Higher up, the moving water is swapped for a still copy.
 
 ### The player announces, the scene reacts
 
@@ -87,9 +87,17 @@ Each stage of the project adds a section.
 
 ### Each area has its own colours
 
-- **Chose:** sunset in the field, violet night over the rooftops, dawn above the clouds. Each area has its own group of colours in `palette.ts`, and the skies fade into each other as you climb.
-- **Considered:** one dark blue-grey background everywhere, which is how it looked before.
-- **Why:** the old one was easy to read but dull. Colour shows how far you've climbed. Bright red is still kept for danger, so oni stand out against every sky.
+- **Chose:** a golden afternoon in the field, late sunset over the rooftops, and a pale gold morning above the clouds. Each area has its own group of colours in `palette.ts`.
+- **Considered:** the earlier version, which went from sunset to violet night to a pink dawn.
+- **Why:** colour shows how far you've climbed, and gold, teal and cream hold the three areas together. Bright red is kept for things that hurt you, so the gate is white and gold.
+
+### The background is a few big pictures
+
+- **Chose:** two or three still pictures per area. Anything that moves together is painted into one picture, and parts hidden behind another picture aren't drawn.
+- **Considered:** the earlier version, with a separate layer for each sky, mountain range, cloud and star.
+- **Why:** every layer makes the graphics chip fill the screen again, and two windows on one laptop nearly used it up.
+- **Between areas:** the near picture fades in first, then the sky changes behind it. The old area stays solid underneath, so there's no dark gap, and less is drawn twice.
+- **Checked:** with two windows open, graphics time per frame went from about 6.4 to 1.9 ms in the field. The slowest moment, while a sky is changing, is about 3.1 ms.
 
 ### Checkpoints only move up
 

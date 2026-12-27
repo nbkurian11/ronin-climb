@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RES, VIEW } from './config/view';
+import { PALETTE } from './config/palette';
 import { TUNING } from './config/tuning';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
@@ -18,7 +19,10 @@ const game = new Phaser.Game({
   parent: 'game', // the <div id="game"> in index.html
   width: VIEW.w * RES,
   height: VIEW.h * RES,
-  backgroundColor: '#1b1b26',
+  backgroundColor: PALETTE.ink,
+  // The browser's own edge smoothing took a third of the drawing time. The art doesn't need it:
+  // its soft edges are painted in.
+  render: { antialiasGL: false },
   scale: {
     mode: Phaser.Scale.FIT, // scale to fit the window, keep aspect ratio
     autoCenter: Phaser.Scale.CENTER_BOTH,

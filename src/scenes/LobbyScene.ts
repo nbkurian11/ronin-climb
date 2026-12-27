@@ -39,7 +39,7 @@ export class LobbyScene extends Phaser.Scene {
     const cx = VIEW.w / 2;
     useView(this);
     this.background = new Background(this);
-    text(this, cx, 34, 'Race a friend', 'moon', 'title').setOrigin(0.5, 0);
+    text(this, cx, 34, 'Race a friend', 'ink', 'title').setOrigin(0.5, 0);
     panel(this, cx - 300, 170, 600, 250);
     this.lines = Array.from({ length: LINES }, (_, i) => text(this, cx, 190 + i * 36, '').setOrigin(0.5, 0));
 
