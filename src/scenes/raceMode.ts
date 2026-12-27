@@ -3,8 +3,7 @@ import { sfx } from '../audio/sfx';
 import type { Problem, RaceClient } from '../net/raceClient';
 import { showRoomInAddress } from '../net/serverUrl';
 import type { Snapshot } from '../../shared/snapshot';
-import { PALETTE } from '../config/palette';
-import { Ghost } from '../objects/Ghost';
+import { OtherRonin } from '../objects/OtherRonin';
 import { Pacer } from '../replay/pacer';
 import { RACE_PANEL, type Hud } from '../ui/Hud';
 import { formatTime } from '../util/time';
@@ -27,7 +26,7 @@ export class RaceMode {
   private mine: Snapshot | undefined; // your finish
   private rivalDone = false;
   private rivalLeft = false;
-  readonly rival: Ghost;
+  readonly rival: OtherRonin;
 
   constructor(
     private scene: Phaser.Scene,
@@ -35,7 +34,7 @@ export class RaceMode {
     private hud: Hud,
   ) {
     this.startAt = client.room?.startAt ?? null;
-    this.rival = new Ghost(scene, client.rival, PALETTE.spirit, 'Friend');
+    this.rival = new OtherRonin(scene, client.rival, 'friend', 'Friend');
     const stop = client.onChange(() => this.roomChanged());
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     this.roomChanged(); // after a refresh, the other player may already be away or finished
@@ -118,7 +117,7 @@ export class RaceMode {
       return void this.scene.scene.restart({ race: this.client });
     }
     this.hud.status(this.client.reconnecting ? 'Connection lost. Reconnecting...' : room ? '' : LOST[this.client.problem ?? 'offline'] ?? LOST.offline!);
-    if (room && room.rival !== 'none') this.rival.describe(room.rival === 'away' ? 'Friend (connection lost)' : 'Friend', room.rival === 'away');
+    if (room && room.rival !== 'none') this.rival.describe(room.rival === 'away' ? 'Friend (connection lost)' : 'Friend');
     if (this.mine) return this.showResults();
     if (room && room.startAt === null) {
       // Your friend left during the countdown, so the race is off.
@@ -127,7 +126,7 @@ export class RaceMode {
     }
     if (room?.rival === 'none' && !this.rivalLeft) {
       this.rivalLeft = true;
-      this.rival.describe('Friend (left)', true);
+      this.rival.describe('Friend (left)');
       this.hud.flash('Your friend left. You can finish alone.');
     }
     if (room && room.times[room.you === 0 ? 1 : 0] !== null && !this.rivalDone) {

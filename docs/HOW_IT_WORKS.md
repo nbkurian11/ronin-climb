@@ -123,7 +123,7 @@ Each stage of the project adds a section.
 
 ```
 your best run (browser storage) --> Recording --\
-                                                 >-- SnapshotSource.at(time) --> Ghost
+                                                 >-- SnapshotSource.at(time) --> OtherRonin
 the other player (network) --------> LiveSource -/
 ```
 
@@ -215,6 +215,12 @@ player A's game  --position, 20 times a second-->  server  -->  player B's game
 | 100 ms, plus up to 60 ms at random | 279 ms | 395 ms | 1.5 px | 0 | 0 |
 
 At 250 ms the friend is more than half a second behind, so someone who looks level with you may really be ahead.
+
+### The friend is a second ronin, not a ghost
+
+- **Chose:** the friend is painted again in other clothes, using the same puppet, and is solid. Only your own best run is see-through.
+- **Considered:** tinting the ghost another colour, which is what it did at first.
+- **Why:** see-through says "this isn't really here", which is true of an old run and wrong for a real person. A tint also colours the skin, hat and sword, so it never looks like clothes.
 
 ### Times decide the winner, not arrival order
 

@@ -3,9 +3,17 @@ import { POSES, type Pose } from '../../shared/snapshot';
 import { css, type ColorName } from '../config/palette';
 import { haloed, joint, limb, paint, polygon, shape, vertical, type Ctx, type Pt } from './paint';
 
+/** The same puppet in different clothes. The key is also the start of its texture names. */
+const OUTFITS = {
+  ronin: { robe: 'robe', robeDark: 'robeDark', scarf: 'scarf', scarfDark: 'scarfDark' },
+  friend: { robe: 'friendRobe', robeDark: 'friendRobeDark', scarf: 'friendScarf', scarfDark: 'friendScarfDark' },
+} as const satisfies Record<string, Record<string, ColorName>>;
+export type Outfit = keyof typeof OUTFITS;
+type Clothes = (typeof OUTFITS)[Outfit];
+
 /** Show a pose. Calling it every frame is fine: an animation already playing carries on. */
-export function playPose(sprite: Phaser.GameObjects.Sprite, pose: Pose, speed = 1): void {
-  sprite.anims.play(`ronin-${pose}`, true);
+export function playPose(sprite: Phaser.GameObjects.Sprite, pose: Pose, speed = 1, outfit: Outfit = 'ronin'): void {
+  sprite.anims.play(`${outfit}-${pose}`, true);
   sprite.anims.timeScale = speed;
 }
 
@@ -90,7 +98,7 @@ const ANIMATIONS: Record<Pose, { frames: number; fps: number; loop: boolean; rig
   },
 };
 
-function drawRonin(c: Ctx, r: Rig): void {
+function drawRonin(c: Ctx, r: Rig, clothes: Clothes): void {
   c.translate(RONIN_W / 2, GROUND);
   c.rotate(r.topple);
   const hip: Pt = [0, -15 + r.dip];
@@ -113,8 +121,8 @@ function drawRonin(c: Ctx, r: Rig): void {
   }
   polygon(c, [...upper, ...lower]);
   const ribbon = c.createLinearGradient(neck[0], 0, neck[0] - 22, 0);
-  ribbon.addColorStop(0, css('scarf'));
-  ribbon.addColorStop(1, css('scarfDark'));
+  ribbon.addColorStop(0, css(clothes.scarf));
+  ribbon.addColorStop(1, css(clothes.scarfDark));
   shape(c, ribbon);
 
   // Legs in wide hakama trousers. The far one is darker, so you can tell them apart.
@@ -124,16 +132,16 @@ function drawRonin(c: Ctx, r: Rig): void {
     limb(c, [[fx - 1.2, fy - 0.9], [fx + 2.8, fy - 0.9]], 1.7, 'wood'); // sandal
     limb(c, [from, joint(from, ankle, 6.9, 1), ankle], 5.4, color);
   };
-  leg(r.far, -1.2, 'robeDark');
-  leg(r.near, 1.2, 'robe');
+  leg(r.far, -1.2, clothes.robeDark);
+  leg(r.near, 1.2, clothes.robe);
 
   // Far arm, held in front of the chest.
   const farHand: Pt = [shoulder[0] + 4, shoulder[1] + 6];
-  limb(c, [shoulder, joint(shoulder, farHand, 5, -1), farHand], 3.2, 'robeDark');
+  limb(c, [shoulder, joint(shoulder, farHand, 5, -1), farHand], 3.2, clothes.robeDark);
 
   // Robe, with crossed lapels and a sash.
   polygon(c, [along(-1, -4.6), along(12, -4.4), along(13.5, 0), along(12, 4.4), along(-1, 4.8)]);
-  shape(c, css('robe'));
+  shape(c, css(clothes.robe));
   c.strokeStyle = css('moon');
   c.lineWidth = 1;
   c.beginPath();
@@ -182,7 +190,7 @@ function drawRonin(c: Ctx, r: Rig): void {
   shape(c, steel);
   limb(c, [[2, -2], [2, 2]], 1.3, 'gold'); // guard
   c.restore();
-  limb(c, [shoulder, joint(shoulder, hand, 5.4, -1), hand], 3.6, 'robe');
+  limb(c, [shoulder, joint(shoulder, hand, 5.4, -1), hand], 3.6, clothes.robe);
   c.beginPath();
   c.arc(hand[0], hand[1], 1.7, 0, TAU);
   shape(c, css('skin'));
@@ -208,17 +216,22 @@ function drawHat(c: Ctx): void {
   }
 }
 
-export function createRoninArt(scene: Phaser.Scene): void {
+function createOutfit(scene: Phaser.Scene, outfit: Outfit): void {
   for (const pose of POSES) {
     const { frames, fps, loop, rig } = ANIMATIONS[pose];
     const keys = Array.from({ length: frames }, (_, i) => {
-      const key = `ronin-${pose}-${i}`;
+      const key = `${outfit}-${pose}-${i}`;
       const t = loop ? i / frames : i / (frames - 1); // a loop's last frame leads back to its first
-      paint(scene, key, RONIN_W, RONIN_H, (c) => haloed(c, css('moon', 0.95), 1.1, (inner) => drawRonin(inner, { ...REST, ...rig(t) })));
+      paint(scene, key, RONIN_W, RONIN_H, (c) => haloed(c, css('moon', 0.95), 1.1, (inner) => drawRonin(inner, { ...REST, ...rig(t) }, OUTFITS[outfit])));
       return { key };
     });
-    scene.anims.create({ key: `ronin-${pose}`, frames: keys, frameRate: fps, repeat: loop ? -1 : 0 });
+    scene.anims.create({ key: `${outfit}-${pose}`, frames: keys, frameRate: fps, repeat: loop ? -1 : 0 });
   }
+}
+
+export function createRoninArt(scene: Phaser.Scene): void {
+  createOutfit(scene, 'ronin');
+  createOutfit(scene, 'friend');
 
   // The hat on its own: it flies off when he dies.
   paint(scene, 'ronin-hat', 28, 14, (c) => {

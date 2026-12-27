@@ -8,7 +8,7 @@ import { useView, VIEW } from '../config/view';
 import { PALETTE } from '../config/palette';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
-import { Ghost } from '../objects/Ghost';
+import { OtherRonin } from '../objects/OtherRonin';
 import { Player, PLAYER_EVENT } from '../objects/Player';
 import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
@@ -44,7 +44,7 @@ export class GameScene extends Phaser.Scene {
   private hitStopMs = 0; // > 0 while the action is frozen after a kill
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private recorder!: Recorder;
-  private ghost?: Ghost;
+  private other?: OtherRonin; // your ghost, or your friend in a race
   private ghostMs = 0; // like elapsedMs, but keeps going on the win screen
   private finishY = 0; // where you stand at the gate
   private hud!: Hud;
@@ -147,7 +147,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setDepth(4);
     this.recorder = new Recorder();
     const bestRun = settings.ghost && !race ? loadBestRun() : undefined;
-    this.ghost = bestRun && new Ghost(this, bestRun, PALETTE.spirit, 'Your best run');
+    this.other = bestRun && new OtherRonin(this, bestRun, 'ghost', 'Your best run');
 
     // --- Feedback: the player says what happened, the scene adds sound and dust ---
     this.dust = this.add.particles(0, 0, 'spark', {
@@ -198,7 +198,7 @@ export class GameScene extends Phaser.Scene {
 
     this.race = race && new RaceMode(this, race, this.hud);
     this.waiting = this.race !== undefined;
-    if (this.race) this.ghost = this.race.rival;
+    if (this.race) this.other = this.race.rival;
     if (this.waiting) this.physics.pause(); // oni must not start walking early
 
     const kb = this.input.keyboard!;
@@ -232,7 +232,7 @@ export class GameScene extends Phaser.Scene {
       this.physics.resume();
     }
     this.ghostMs += delta;
-    this.ghost?.show(this.race ? this.race.time : this.ghostMs);
+    this.other?.show(this.race ? this.race.time : this.ghostMs);
     if (this.won) {
       if (this.race && Phaser.Input.Keyboard.JustDown(this.enterKey)) this.race.rematch();
       this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
@@ -241,7 +241,7 @@ export class GameScene extends Phaser.Scene {
 
     // The timer keeps running while you're dead: deaths cost time.
     this.elapsedMs = this.race ? this.race.time : this.elapsedMs + delta;
-    this.hud.update(this.elapsedMs, this.player.y, this.ghost?.y);
+    this.hud.update(this.elapsedMs, this.player.y, this.other);
 
     // Hit stop: freeze the action for a moment after a kill, so the cut has weight.
     if (this.hitStopMs > 0) {
@@ -293,7 +293,7 @@ export class GameScene extends Phaser.Scene {
     sfx.win();
     if (this.race) {
       this.elapsedMs = Math.round(this.elapsedMs); // as it's sent, so every place shows the same time
-      this.hud.update(this.elapsedMs, this.player.y, this.ghost?.y);
+      this.hud.update(this.elapsedMs, this.player.y, this.other);
       return this.race.finished({ ...this.snapshot(), y: this.finishY }); // kept apart from your own best times
     }
 
@@ -305,7 +305,7 @@ export class GameScene extends Phaser.Scene {
 
     this.hud.update(this.elapsedMs, this.player.y);
     const panelRight = this.hud.showWin(this.elapsedMs, this.deaths, best, isNewBest, settings.ghost && loadBestRun() !== undefined);
-    if (this.ghost) this.ghost.panelRight = panelRight;
+    if (this.other) this.other.panelRight = panelRight;
   }
 
   /** Camera shake that respects the player's Shake setting. */

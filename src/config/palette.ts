@@ -70,6 +70,11 @@ export const PALETTE = {
   scarf: 0x8fdcc6,
   scarfDark: 0x4f9c8e,
   spirit: 0x1f858a, // the ghost
+  // The friend in a race
+  friendRobe: 0x6b3fa0,
+  friendRobeDark: 0x452a6e,
+  friendScarf: 0xd9b3f2,
+  friendScarfDark: 0x9a6cc8,
   window: 0xffc766,
   // Danger only
   red: 0xea4242,

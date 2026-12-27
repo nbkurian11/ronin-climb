@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { css, PALETTE } from '../config/palette';
 import { VIEW } from '../config/view';
 import { TILE } from '../levels/level1';
+import type { OtherRonin } from '../objects/OtherRonin';
 import { formatTime } from '../util/time';
 import { panel } from './panel';
 import { text } from './text';
@@ -22,7 +23,7 @@ export const RACE_PANEL = { x: 162, w: 500 };
 export class Hud {
   private timer: Phaser.GameObjects.Text;
   private deaths: Phaser.GameObjects.Text;
-  private ghostDot: Phaser.GameObjects.Arc;
+  private otherDot: Phaser.GameObjects.Arc;
   private height: Phaser.GameObjects.Text;
   private dot: Phaser.GameObjects.Arc;
   private barTop: number;
@@ -52,16 +53,16 @@ export class Hud {
     this.barH = ph - 60;
     pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.teal)); // track
     pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
-    this.ghostDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4, PALETTE.water, 0.7).setVisible(false));
+    this.otherDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4).setVisible(false));
     this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
     this.height = pin(text(scene, cx, top + ph - 32, '0 m').setOrigin(0.5, 0));
   }
 
-  /** ghostY adds a second, fainter dot to the height marker. */
-  update(elapsedMs: number, playerY: number, ghostY?: number): void {
+  /** `other` is the ghost or the friend: a second, smaller dot on the height marker. */
+  update(elapsedMs: number, playerY: number, other?: OtherRonin): void {
     this.timer.setText(formatTime(elapsedMs));
     this.dot.y = this.barY(playerY);
-    if (ghostY !== undefined) this.ghostDot.setVisible(true).setY(this.barY(ghostY));
+    if (other) this.otherDot.setVisible(true).setFillStyle(other.dot.color, other.dot.alpha).setY(this.barY(other.y));
     const metersLeft = Math.max(0, Math.round((playerY - this.goalY) / TILE));
     this.height.setText(`${metersLeft} m`);
   }
