@@ -14,6 +14,10 @@ Each stage of the project adds a section.
 | `src/levels` | The level, written as text |
 | `src/art` | All the art, painted in code |
 | `src/replay` | Recording a run and playing it back |
+| `src/net` | The game's side of online racing |
+| `shared` | Used by both the game and the server: the messages and the snapshots |
+| `server` | The race server: `rooms.ts` has the rules, `server.ts` the networking |
+| `scripts` | A simulator for slow connections |
 | `tests` | Automatic tests, run with `npm test` |
 | `src/audio` | Sound effects, made in code |
 | `src/config` | Every colour, and every number that controls how the game feels |
@@ -112,12 +116,12 @@ Each stage of the project adds a section.
 ```
 your best run (browser storage) --> Recording --\
                                                  >-- SnapshotSource.at(time) --> Ghost
-the other player (network, stage 3) ------------/
+the other player (network) --------> LiveSource -/
 ```
 
 - **Chose:** the ghost only asks one question: "where were you at this time?" Anything that can answer it is a `SnapshotSource`.
 - **Considered:** letting the ghost read the saved run directly.
-- **Why:** stage 3 can add a network source without changing the ghost. It also means the replay code can be tested without starting the game.
+- **Why:** online racing could add a network source and reuse the ghost. It also means the replay code can be tested without starting the game.
 
 ### Record positions, not key presses
 
@@ -147,10 +151,86 @@ the other player (network, stage 3) ------------/
 
 - **Chose:** a saved run is checked number by number when it's loaded. Anything odd means no ghost.
 - **Considered:** trusting it, because the game wrote it.
-- **Why:** saves can be cut short, edited, or left over from an older version, and a bad one shouldn't crash the game. The server will need the same habit in stage 3.
+- **Why:** saves can be cut short, edited, or left over from an older version, and a bad one shouldn't crash the game. The race server has the same habit.
 
 ### Tests decide whether the game is published
 
 - **Chose:** every push runs the tests and the build. Publishing waits for both, and only happens on `main`.
 - **Considered:** running tests only on one computer.
 - **Why:** it's easy to forget. This way a broken version can't replace the live game.
+
+## Stage 3: online racing
+
+```
+player A's game  --position, 20 times a second-->  server  -->  player B's game
+(own physics,                                (checks it,        (draws A as a
+ own oni)                                     passes it on)      see-through ronin)
+```
+
+### Each player runs their own game
+
+- **Chose:** each player has their own physics and their own oni. The other player is only a picture, and the server passes positions along.
+- **Considered:** running the whole game on the server, which is how many shooters work.
+- **Why:** your own ronin reacts at once, however slow the connection is. Players can't touch each other, so there's nothing to argue about. The cost is that the server can't prove nobody cheats.
+
+### One small Node server and WebSockets
+
+- **Chose:** plain Node with the `ws` library. Rooms live in memory.
+- **Considered:** Socket.IO, a game server framework, and connecting the browsers directly with WebRTC.
+- **Why:** it's a few hundred lines that can be read in one sitting and moved to any host. WebRTC still needs a server to introduce the players. The cost of memory is that restarting the server ends every race.
+
+### The room rules don't know about the network
+
+- **Chose:** `rooms.ts` gets a clock and something it can send to. `server.ts` does the sockets, limits and timeouts.
+- **Considered:** one file with everything.
+- **Why:** the tests can run a race that lasts 45 seconds, or a 15 second dropout, in under a millisecond.
+
+### The server picks the start time, and the clocks are matched
+
+- **Chose:** the server says "go is at this time on my clock". Each game sends pings to work out how far its own clock is from the server's, and trusts the quickest reply most.
+- **Considered:** sending a "go!" message.
+- **Why:** a message arrives later for the player with the slower connection. Two windows on one computer started 1 ms apart.
+- **Weak spot:** if a connection is slower in one direction than the other, the match is off by half the difference. Nothing can measure that from a round trip.
+
+### The friend is shown slightly in the past
+
+- **Chose:** wait for the slowest recent snapshot plus a little, then slide between snapshots as the ghost does. The wait is measured all the time and changes gently.
+- **Considered:** a fixed 100 ms, which was the plan, and guessing where the friend will be next.
+- **Why:** 100 ms isn't enough for a slow connection, and is more than a fast one needs. Guessing goes wrong at every jump and turn.
+- **Measured**, with a player climbing for 9 seconds in one window and the friend watched in another:
+
+| Added delay, each way | Ping | Friend shown late by | Path error (middle value) | Frozen frames | Jumps |
+| --- | --- | --- | --- | --- | --- |
+| 0 ms | 5 ms | 85 ms | 0.8 px | 0 | 0 |
+| 100 ms | 210 ms | 285 ms | 1.1 px | 0 | 0 |
+| 250 ms | 514 ms | 590 ms | 1.8 px | 0 | 0 |
+| 100 ms, plus up to 60 ms at random | 279 ms | 395 ms | 1.5 px | 0 | 0 |
+
+At 250 ms the friend is more than half a second behind, so someone who looks level with you may really be ahead.
+
+### Times decide the winner, not arrival order
+
+- **Chose:** each finish message carries its race time, and the server compares times. It waits for both players, up to 3 minutes after the first one.
+- **Considered:** the first finish message to arrive wins.
+- **Why:** otherwise the player with the faster connection would win close races.
+
+### A dropped player keeps their seat for 15 seconds
+
+- **Chose:** each player gets a secret token. The game reconnects with it by itself, and refreshing the page works too. You keep playing while it reconnects. After 15 seconds the other player can finish alone.
+- **Considered:** ending the race when someone drops.
+- **Why:** most drops are short. The race timer never stops, so dropping out can't be used as a pause.
+- **Measured:** after a clean drop, the player was back within about a second of the network returning. If the connection goes silent without closing, it took 4 to 5 seconds to notice.
+- **Weak spot:** refreshing puts you back at the start of the level, because the server doesn't store checkpoints.
+
+### Don't trust messages
+
+- **Chose:** the server checks the type and range of every field and builds a clean copy. Messages are limited to 1 KB and about 40 a second. Only the game's own website may connect. Movements that are faster than possible, from the future, or that finish away from the gate are dropped.
+- **Considered:** trusting the game, since it's our own code.
+- **Why:** anyone can connect with their own program and send anything.
+- **Still possible:** a program that moves at a believable speed, but through walls or oni, would be accepted.
+
+### Single player never needs the server
+
+- **Chose:** only the race screen connects. If no server address is set, the race option isn't shown at all.
+- **Considered:** connecting when the game loads.
+- **Why:** the free server may be asleep or gone, and that shouldn't affect someone playing alone.

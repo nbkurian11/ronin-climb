@@ -24,6 +24,29 @@ it('makes a room over a real connection', async () => {
 it.each([['another website', 'https://example.com'], ['no website', undefined]])('refuses %s', async (_name, origin) => {
   await expect(opened(connect(origin))).rejects.toThrow('403');
 });
+it("in 'localhost' mode, accepts any local port and nothing that only looks local", async () => {
+  const local = await startServer({ port: 0, allowedOrigins: 'localhost' });
+  const from = (origin: string) => opened(new WebSocket(`ws://localhost:${local.port}`, { origin }));
+  await from('http://localhost:5199');
+  await expect(from('http://localhost:80.evil.com')).rejects.toThrow('403');
+  await expect(from('https://evil.com')).rejects.toThrow('403');
+  await local.stop();
+});
+it('lets a player come back over a new connection', async () => {
+  const listen = (ws: WebSocket, type: string) =>
+    new Promise<any>((ok) => ws.on('message', (d) => JSON.parse(String(d)).type === type && ok(JSON.parse(String(d)))));
+  const first = connect(ORIGIN);
+  await opened(first);
+  const welcome = listen(first, 'welcome');
+  first.send(JSON.stringify({ type: 'create', v }));
+  const { room, token } = await welcome;
+  first.terminate();
+  const second = connect(ORIGIN);
+  await opened(second);
+  const state = listen(second, 'room');
+  second.send(JSON.stringify({ type: 'resume', v, room, token }));
+  expect(await state).toMatchObject({ room, you: 0 });
+});
 it('hangs up on a message that is too big, and frees the room', async () => {
   const ws = connect(ORIGIN);
   await opened(ws);

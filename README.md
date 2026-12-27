@@ -40,6 +40,17 @@ Then open the link it prints, which ends in `/ronin-climb/`.
 
 To test the version that gets published, run `npm run build`, then `npm run preview`. To run the tests, use `npm test`.
 
+## Race a friend (on your computer for now)
+
+Online racing works on one computer, but isn't on the live site yet. It needs Node.js 22.18 or newer.
+
+1. Run `npm run server` in one terminal and `npm run dev` in another.
+2. Open the game, choose **Race a friend**, and press C to copy the link.
+3. Open the link in a second browser window, next to the first one. Browsers pause windows and tabs you can't see.
+4. Press Enter in both windows. Click a window to control its ronin.
+
+To try a slow connection, also run `npm run lag -- 100`, and open the game with `?serverPort=8788` at the end of its address. For the second window, add `&serverPort=8788` to the race link.
+
 ## Deployment
 
 Every push runs the tests and the build. If they pass on `main`, the game is published to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).

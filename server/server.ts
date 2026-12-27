@@ -9,8 +9,11 @@ import { Rooms, type Connection } from './rooms.ts';
 
 export interface ServerOptions {
   port: number;
-  /** Websites allowed to connect. Browsers always send this truthfully; other programs can lie. */
-  allowedOrigins: string[];
+  /**
+   * Websites allowed to connect, or 'localhost' for any page on this computer.
+   * Browsers always send this truthfully; other programs can lie.
+   */
+  allowedOrigins: string[] | 'localhost';
 }
 
 const MAX_CONNECTIONS = 450;
@@ -26,6 +29,8 @@ const MAX_BAD_MESSAGES = 5;
 const serverNow = () => performance.timeOrigin + performance.now();
 
 export async function startServer({ port, allowedOrigins }: ServerOptions) {
+  const isAllowed = (origin = '') =>
+    allowedOrigins === 'localhost' ? /^http:\/\/localhost:\d+$/.test(origin) : allowedOrigins.includes(origin);
   const rooms = new Rooms(serverNow);
   const http = createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' }).end('Ronin Climb race server is running.\n');
@@ -35,7 +40,7 @@ export async function startServer({ port, allowedOrigins }: ServerOptions) {
   http.on('upgrade', (req, socket, head) => {
     const refuse = (status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     socket.on('error', () => socket.destroy());
-    if (!allowedOrigins.includes(req.headers.origin ?? '')) return refuse('403 Forbidden');
+    if (!isAllowed(req.headers.origin)) return refuse('403 Forbidden');
     if (wss.clients.size >= MAX_CONNECTIONS) return refuse('503 Service Unavailable');
     wss.handleUpgrade(req, socket, head, (ws) => welcome(ws));
   });
