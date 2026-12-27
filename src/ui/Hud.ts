@@ -85,18 +85,19 @@ export class Hud {
   /** Returns the panel's right edge, so other things can keep clear of it. */
   showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): number {
     const s = this.scene;
-    const { w: W, h: H } = VIEW;
+    const H = VIEW.h;
     const w = 440;
     const h = 262;
-    const x = (W - w) / 2;
+    const x = 222; // a little left of the middle, so the gate stays in view
+    const cx = x + w / 2;
     const y = (H - h) / 2;
     pin(panel(s, x, y, w, h, 0.85));
-    pin(text(s, W / 2, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 16, 'You reached', 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 38, 'The Shrine', 'gold', 'title').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
     const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
-    pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
+    pin(text(s, cx, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
     return x + w;
   }
 }
