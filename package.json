@@ -3,18 +3,26 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "server": "node server/main.ts",
+    "lag": "node scripts/lagProxy.ts"
   },
   "dependencies": {
-    "phaser": "^4.3.0"
+    "phaser": "^4.3.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@fontsource/zen-antique": "^6.0.0",
     "@fontsource/zen-kaku-gothic-new": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

@@ -73,6 +73,8 @@ export const sfx = {
   die: () => tone(300, 50, 0.4, 0.09, 'sawtooth'),
   checkpoint: () => melody([523, 784], 0.09, 0.3, 0.13),
   win: () => melody([392, 523, 587, 784, 1047], 0.13, 0.5, 0.14),
+  count: () => tone(392, 392, 0.12, 0.07, 'triangle'),
+  go: () => tone(784, 784, 0.35, 0.09, 'triangle'),
   menuMove: () => tone(330, 330, 0.04, 0.04),
   menuSelect: () => tone(440, 660, 0.08, 0.05),
 };

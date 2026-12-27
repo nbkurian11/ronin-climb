@@ -1,7 +1,6 @@
-import { POSES, sampleAt, type Snapshot, type SnapshotSource } from './snapshot';
+import { Pacer, SNAPSHOT_EVERY_MS } from './pacer';
+import { POSES, sampleAt, type Snapshot, type SnapshotSource } from '../../shared/snapshot';
 
-/** Time between snapshots: 20 a second. Online racing sends at the same rate. */
-export const SNAPSHOT_EVERY_MS = 50;
 /** Stop recording after 10 minutes, so a forgotten tab can't fill up the browser's storage. */
 const MAX_SNAPSHOTS = (10 * 60 * 1000) / SNAPSHOT_EVERY_MS;
 
@@ -22,12 +21,12 @@ export class Recording implements SnapshotSource {
 /** Collects snapshots while you play. */
 export class Recorder {
   private list: Snapshot[] = [];
-  private nextAt = 0;
+  private pacer = new Pacer();
   private full = false;
 
   /** Call every frame. Keeps one snapshot per SNAPSHOT_EVERY_MS and ignores the rest. */
   add(now: Snapshot): void {
-    if (now.t >= this.nextAt) this.keep(now);
+    if (this.pacer.due(now.t)) this.keep(now);
   }
 
   /** End the run exactly here. Undefined if it was too long to keep whole. */
@@ -42,9 +41,6 @@ export class Recorder {
     if (this.list.length >= MAX_SNAPSHOTS) this.full = true;
     if (this.full) return;
     this.list.push(s);
-    // Aim for the next multiple of 50 ms. Counting from s.t instead would add each frame's
-    // lateness to the next wait, and at 60 fps you'd get 15 a second, not 20.
-    this.nextAt = (Math.floor(s.t / SNAPSHOT_EVERY_MS) + 1) * SNAPSHOT_EVERY_MS;
   }
 }
 

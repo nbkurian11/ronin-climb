@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { PALETTE } from '../config/palette';
+import { css, PALETTE } from '../config/palette';
 import { VIEW } from '../config/view';
 import { TILE } from '../levels/level1';
+import type { OtherRonin } from '../objects/OtherRonin';
 import { formatTime } from '../util/time';
 import { panel } from './panel';
 import { text } from './text';
@@ -15,11 +16,14 @@ const MARGIN = 48;
 const pin = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T) =>
   o.setScrollFactor(0).setDepth(DEPTH);
 
+/** The race results panel: a little left of the middle, so the gate stays in view. */
+export const RACE_PANEL = { x: 162, w: 500 };
+
 /** Everything drawn on top of the game: timer, deaths, height marker, messages, win screen. */
 export class Hud {
   private timer: Phaser.GameObjects.Text;
   private deaths: Phaser.GameObjects.Text;
-  private ghostDot: Phaser.GameObjects.Arc;
+  private otherDot: Phaser.GameObjects.Arc;
   private height: Phaser.GameObjects.Text;
   private dot: Phaser.GameObjects.Arc;
   private barTop: number;
@@ -49,16 +53,16 @@ export class Hud {
     this.barH = ph - 60;
     pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.teal)); // track
     pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
-    this.ghostDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4, PALETTE.water, 0.7).setVisible(false));
+    this.otherDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4).setVisible(false));
     this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
     this.height = pin(text(scene, cx, top + ph - 32, '0 m').setOrigin(0.5, 0));
   }
 
-  /** ghostY adds a second, fainter dot to the height marker. */
-  update(elapsedMs: number, playerY: number, ghostY?: number): void {
+  /** `other` is the ghost or the friend: a second, smaller dot on the height marker. */
+  update(elapsedMs: number, playerY: number, other?: OtherRonin): void {
     this.timer.setText(formatTime(elapsedMs));
     this.dot.y = this.barY(playerY);
-    if (ghostY !== undefined) this.ghostDot.setVisible(true).setY(this.barY(ghostY));
+    if (other) this.otherDot.setVisible(true).setFillStyle(other.dot.color, other.dot.alpha).setY(this.barY(other.y));
     const metersLeft = Math.max(0, Math.round((playerY - this.goalY) / TILE));
     this.height.setText(`${metersLeft} m`);
   }
@@ -73,13 +77,50 @@ export class Hud {
     this.deaths.setText(`Deaths ${n}`);
   }
 
+  private big?: Phaser.GameObjects.Text;
+
+  /** The big 3, 2, 1, Go! in the middle of the screen. */
+  countdown(label: string, last: boolean): void {
+    this.big?.destroy();
+    const t = pin(text(this.scene, VIEW.w / 2, 170, label, 'gold', 'title').setOrigin(0.5).setScale(2).setStroke(css('ink'), 5));
+    this.big = t;
+    if (last) this.scene.tweens.add({ targets: t, alpha: 0, delay: 350, duration: 350, onComplete: () => t.destroy() });
+  }
+
+  private note?: Phaser.GameObjects.Text;
+
+  /** A message that stays until it's changed. '' removes it. */
+  status(message: string): void {
+    this.note ??= pin(text(this.scene, VIEW.w / 2, 24, '', 'gold').setOrigin(0.5).setStroke(css('ink'), 5));
+    this.note.setText(message);
+  }
+
   /** Briefly show a message under the top of the screen. */
   flash(message: string): void {
     const W = VIEW.w;
     const t = pin(text(this.scene, W / 2, 110, message, 'gold').setOrigin(0.5));
     const box = pin(panel(this.scene, W / 2 - t.width / 2 - 12, 94, t.width + 24, 32)).setDepth(DEPTH - 1); // the sky is too bright for words alone
     const gone = () => (t.destroy(), box.destroy());
-    this.scene.tweens.add({ targets: [t, box], alpha: 0, y: '-=14', delay: 600, duration: 500, onComplete: gone });
+    this.scene.tweens.add({ targets: [t, box], alpha: 0, y: '-=14', delay: Math.max(600, message.length * 45), duration: 500, onComplete: gone });
+  }
+
+  private results: { box: Phaser.GameObjects.Image; lines: Phaser.GameObjects.Text[] } | undefined;
+
+  /** The end of a race. Call it again to change the words. */
+  raceResult(title: string, time: string, detail: string, keys: string): void {
+    const s = this.scene;
+    const y = (VIEW.h - 262) / 2;
+    const cx = RACE_PANEL.x + RACE_PANEL.w / 2;
+    this.results ??= {
+      box: pin(panel(s, RACE_PANEL.x, y, RACE_PANEL.w, 262, 0.85)),
+      lines: [
+        text(s, cx, y + 16, '', 'gold', 'title'),
+        text(s, cx, y + 90, '', 'moon', 'title'),
+        text(s, cx, y + 170, ''),
+        text(s, cx, y + 214, '', 'stoneLight'),
+      ].map((t) => pin(t.setOrigin(0.5, 0))),
+    };
+    [title, time, detail, keys].forEach((words, i) => this.results!.lines[i].setText(words));
   }
 
   /** Returns the panel's right edge, so other things can keep clear of it. */

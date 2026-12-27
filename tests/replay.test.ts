@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBestRun, offerBestRun } from '../src/replay/bestRun';
-import { decode, encode, Recorder, Recording, SNAPSHOT_EVERY_MS } from '../src/replay/recording';
-import { POSES, sampleAt, type Snapshot } from '../src/replay/snapshot';
+import { decode, encode, Recorder, Recording } from '../src/replay/recording';
+import { SNAPSHOT_EVERY_MS } from '../src/replay/pacer';
+import { POSES, sampleAt, type Snapshot } from '../shared/snapshot';
 
 const snap = (t: number, x = 0, y = 0, more: Partial<Snapshot> = {}): Snapshot => ({ t, x, y, facing: 1, pose: 'run', ...more });
 

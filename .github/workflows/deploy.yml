@@ -55,6 +55,8 @@ jobs:
         run: npm ci
       - name: Build (type-check + bundle)
         run: npm run build
+        env:
+          VITE_RACE_SERVER: wss://ronin-climb-server.onrender.com # not a secret: every player's browser sees it
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Upload artifact
