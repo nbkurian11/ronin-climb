@@ -11,6 +11,8 @@ Each stage of the project adds a section.
 | `src/objects` | Things that move: the player and the oni |
 | `src/levels` | The level, written as text |
 | `src/art` | All the art, painted in code |
+| `src/replay` | Recording a run and playing it back |
+| `tests` | Automatic tests, run with `npm test` |
 | `src/audio` | Sound effects, made in code |
 | `src/config` | Every colour, and every number that controls how the game feels |
 
@@ -100,3 +102,53 @@ Each stage of the project adds a section.
 - **Chose:** a "best on a computer with a keyboard" screen, shown before the game loads.
 - **Considered:** on-screen buttons.
 - **Why:** the jumps need precise timing, which is poor on glass. The check looks at the device's main pointer, so touchscreen laptops aren't blocked, and a button lets tablets with keyboards continue.
+
+## Stage 2: the ghost
+
+### The ghost doesn't know where its data comes from
+
+```
+your best run (browser storage) --> Recording --\
+                                                 >-- SnapshotSource.at(time) --> Ghost
+the other player (network, stage 3) ------------/
+```
+
+- **Chose:** the ghost only asks one question: "where were you at this time?" Anything that can answer it is a `SnapshotSource`.
+- **Considered:** letting the ghost read the saved run directly.
+- **Why:** stage 3 can add a network source without changing the ghost. It also means the replay code can be tested without starting the game.
+
+### Record positions, not key presses
+
+- **Chose:** 20 snapshots a second of time, position, direction and pose.
+- **Considered:** saving the key presses and playing them back through the real game, which takes less space.
+- **Why:** key presses only work if the game runs exactly the same way every time. Frame rates differ, so a tiny difference early on could send the ghost into a wall. Positions are always right, and online racing needs them anyway.
+
+### Slide between snapshots, except after a death
+
+- **Chose:** the ghost's position is worked out between the two nearest snapshots. If they're more than 150 pixels apart, it waits and then jumps.
+- **Considered:** showing the latest snapshot only, or always sliding.
+- **Why:** 20 updates a second looks choppy by itself. But always sliding would make the ghost fly across the map when it respawns. The fastest possible fall is about 45 pixels per snapshot, so 150 can only be a respawn.
+
+### Keep snapshot times on a fixed grid
+
+- **Chose:** the recorder aims for every multiple of 50 ms.
+- **Considered:** waiting 50 ms after the last snapshot, which was my first version.
+- **Why:** snapshots can only happen on a frame, so each one is a little late. The first version added up that lateness and got 15 a second at 60 fps. A stricter test now checks for 20.
+
+### The ghost is the fastest run recorded, not the best time
+
+- **Chose:** a finished run is saved if it beats the saved run, or if there isn't one yet.
+- **Considered:** saving only when you set a new best time, which was my first version.
+- **Why:** players with a best time from before ghosts existed finished runs and never saw a ghost. A real player ran into this, not a test.
+
+### Don't trust saved data
+
+- **Chose:** a saved run is checked number by number when it's loaded. Anything odd means no ghost.
+- **Considered:** trusting it, because the game wrote it.
+- **Why:** saves can be cut short, edited, or left over from an older version, and a bad one shouldn't crash the game. The server will need the same habit in stage 3.
+
+### Tests decide whether the game is published
+
+- **Chose:** every push runs the tests and the build. Publishing waits for both, and only happens on `main`.
+- **Considered:** running tests only on my computer.
+- **Why:** it's easy to forget. This way a broken version can't replace the live game.

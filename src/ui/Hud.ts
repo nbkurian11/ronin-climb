@@ -19,6 +19,7 @@ const pin = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameO
 export class Hud {
   private timer: Phaser.GameObjects.Text;
   private deaths: Phaser.GameObjects.Text;
+  private ghostDot: Phaser.GameObjects.Arc;
   private height: Phaser.GameObjects.Text;
   private dot: Phaser.GameObjects.Arc;
   private barTop: number;
@@ -48,16 +49,24 @@ export class Hud {
     this.barH = ph - 60;
     pin(scene.add.rectangle(cx, this.barTop + this.barH / 2, 4, this.barH, PALETTE.haze)); // track
     pin(scene.add.rectangle(cx, this.barTop - 4, 18, 4, PALETTE.gold)); // goal
+    this.ghostDot = pin(scene.add.circle(cx, this.barTop + this.barH, 4, PALETTE.water, 0.7).setVisible(false));
     this.dot = pin(scene.add.circle(cx, this.barTop + this.barH, 5.5, PALETTE.scarf).setStrokeStyle(1.5, PALETTE.white));
     this.height = pin(text(scene, cx, top + ph - 32, '0 m').setOrigin(0.5, 0));
   }
 
-  update(elapsedMs: number, playerY: number): void {
+  /** ghostY adds a second, fainter dot to the height marker. */
+  update(elapsedMs: number, playerY: number, ghostY?: number): void {
     this.timer.setText(formatTime(elapsedMs));
-    const climbed = Phaser.Math.Clamp((this.startY - playerY) / (this.startY - this.goalY), 0, 1);
-    this.dot.y = this.barTop + this.barH * (1 - climbed);
+    this.dot.y = this.barY(playerY);
+    if (ghostY !== undefined) this.ghostDot.setVisible(true).setY(this.barY(ghostY));
     const metersLeft = Math.max(0, Math.round((playerY - this.goalY) / TILE));
     this.height.setText(`${metersLeft} m`);
+  }
+
+  /** Where a height in the level sits on the height marker. */
+  private barY(worldY: number): number {
+    const climbed = Phaser.Math.Clamp((this.startY - worldY) / (this.startY - this.goalY), 0, 1);
+    return this.barTop + this.barH * (1 - climbed);
   }
 
   setDeaths(n: number): void {
@@ -71,7 +80,7 @@ export class Hud {
     this.scene.tweens.add({ targets: t, alpha: 0, y: 96, delay: 600, duration: 500, onComplete: () => t.destroy() });
   }
 
-  showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean): void {
+  showWin(elapsedMs: number, deaths: number, best: number | null, isNewBest: boolean, hasGhost: boolean): void {
     const s = this.scene;
     const { w: W, h: H } = VIEW;
     const w = 440;
@@ -84,6 +93,6 @@ export class Hud {
     pin(text(s, W / 2, y + 108, formatTime(elapsedMs), 'moon', 'title').setOrigin(0.5, 0));
     const bestLine = isNewBest ? 'New best!' : `Best ${formatTime(best ?? 0)}`;
     pin(text(s, W / 2, y + 182, `${bestLine}      Deaths ${deaths}`, isNewBest ? 'gold' : 'moon').setOrigin(0.5, 0));
-    pin(text(s, W / 2, y + 216, 'R  run again      Esc  menu', 'stoneLight').setOrigin(0.5, 0));
+    pin(text(s, W / 2, y + 216, `R  ${hasGhost ? 'race your ghost' : 'run again'}      Esc  menu`, 'stoneLight').setOrigin(0.5, 0));
   }
 }

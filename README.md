@@ -17,7 +17,7 @@ A small hand-coded platformer. Cut through the oni, dodge the spikes, and climb 
 | Restart | R |
 | Menus | Up / Down (or W / S) to choose, Enter to select |
 
-Lanterns are checkpoints. The timer keeps running when you die, some routes are faster but riskier, and your best time is saved in your browser.
+Lanterns are checkpoints. The timer keeps running when you die, some routes are faster but riskier, and your best time is saved in your browser. Your best run is saved too, and comes back as a ghost to race against.
 
 ## How it's built
 
@@ -36,11 +36,11 @@ npm run dev
 
 Then open the link it prints, which ends in `/ronin-climb/`.
 
-To test the version that gets published, run `npm run build`, then `npm run preview`.
+To test the version that gets published, run `npm run build`, then `npm run preview`. To run the tests, use `npm test`.
 
 ## Deployment
 
-Every push to `main` builds the game and publishes it to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+Every push runs the tests and the build. If they pass on `main`, the game is published to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
 
 Made with [Phaser](https://phaser.io/), TypeScript, and [Vite](https://vite.dev/).
 
