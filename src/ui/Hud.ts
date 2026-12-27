@@ -15,6 +15,9 @@ const MARGIN = 48;
 const pin = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T) =>
   o.setScrollFactor(0).setDepth(DEPTH);
 
+/** Width of the race results panel. */
+export const RACE_PANEL_W = 500;
+
 /** Everything drawn on top of the game: timer, deaths, height marker, messages, win screen. */
 export class Hud {
   private timer: Phaser.GameObjects.Text;
@@ -105,7 +108,7 @@ export class Hud {
     const s = this.scene;
     const y = (VIEW.h - 262) / 2;
     this.results ??= {
-      box: pin(panel(s, (VIEW.w - 500) / 2, y, 500, 262, 0.85)),
+      box: pin(panel(s, (VIEW.w - RACE_PANEL_W) / 2, y, RACE_PANEL_W, 262, 0.85)),
       lines: [
         text(s, VIEW.w / 2, y + 16, '', 'gold', 'title'),
         text(s, VIEW.w / 2, y + 90, '', 'moon', 'title'),

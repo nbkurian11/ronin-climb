@@ -6,7 +6,8 @@ import type { Snapshot } from '../../shared/snapshot';
 import { PALETTE } from '../config/palette';
 import { Ghost } from '../objects/Ghost';
 import { Pacer } from '../replay/pacer';
-import type { Hud } from '../ui/Hud';
+import { VIEW } from '../config/view';
+import { RACE_PANEL_W, type Hud } from '../ui/Hud';
 import { formatTime } from '../util/time';
 
 /** Said when there's no way back into the race. You can always keep climbing. */
@@ -90,6 +91,7 @@ export class RaceMode {
   private showResults(): void {
     const { room } = this.client;
     if (!this.mine) return;
+    this.rival.panelRight = (VIEW.w + RACE_PANEL_W) / 2;
     const time = formatTime(this.mine.t);
     if (!room) return this.hud.raceResult('Finished', time, 'The connection was lost.', 'Enter  lobby      Esc  menu');
     const rivalSeat = room.you === 0 ? 1 : 0;
