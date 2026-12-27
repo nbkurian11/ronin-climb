@@ -240,6 +240,40 @@ describe('finishing', () => {
     a.says({ type: 'finish', s: [...s] });
     expect(a.last('room')!.times).toEqual([null, null]);
   });
+  // Measured in the game: leaping over the last oni into the gate. The finish is sent as
+  // standing on the ground, up to 97 px below the last position, moments after it.
+  it.each([
+    ['16 ms after the last position', 16, 64],
+    ['34 ms after it', 34, 92],
+    ['50 ms after it', 50, 97],
+  ])('counts when you jump into the gate, %s', (_name, ms, above) => {
+    const { a, b } = racing();
+    now += 27_110;
+    a.says({ type: 'pos', s: [27_110 - ms, 1040, 204 - above, 7] });
+    a.says({ type: 'finish', s: [27_110, 1046, 204, 1] });
+    expect(b.state.times).toEqual([27_110, null]);
+    climb(b, 34_890);
+    expect(a.state.result).toEqual({ winner: 0 });
+    expect(b.state.result).toEqual({ winner: 0 });
+  });
+  it('counts when it has the same time as the last position, at the gate', () => {
+    const { a } = racing();
+    now += 27_110;
+    a.says({ type: 'pos', s: [27_110, 1040, 112, 7] });
+    a.says({ type: 'finish', s: [27_110, 1046, 204, 1] });
+    expect(a.state.times).toEqual([27_110, null]);
+  });
+  it.each([
+    ['from the side', 700, 204],
+    ['from below', 1072, 400],
+    ['from high above', 1072, -100],
+  ])('is refused when you teleport into the gate %s', (_name, x, y) => {
+    const { a } = racing();
+    now += 27_110;
+    a.says({ type: 'pos', s: [27_076, x, y, 7] });
+    a.says({ type: 'finish', s: [27_110, 1072, 204, 1] });
+    expect(a.state.times).toEqual([null, null]);
+  });
   it('counts only the first finish', () => {
     const { a, b } = racing();
     climb(a, 41_000);
@@ -290,6 +324,82 @@ describe('finishing', () => {
     expect(guest(a.state.room).closed).toBe('full');
     climb(a, 45_000);
     expect(guest(a.state.room).state.rival).toBe('here');
+  });
+});
+
+describe('a finish the server refuses', () => {
+  /** A teleport to the gate, sent again every 2 seconds like the game does. */
+  function refused(p: FakePlayer, t: number, tries = 1) {
+    now = Math.max(now, p.state.startAt! + t);
+    for (let i = 0; i < tries; i++) {
+      if (i) now += 2000;
+      p.says({ type: 'finish', s: [t, 1072, 204, 1] });
+      rooms.tick();
+    }
+  }
+  const nearStart = (p: FakePlayer, t: number) => {
+    now = Math.max(now, p.state.startAt! + t);
+    p.says({ type: 'pos', s: [t, 100, 2764, 3] });
+  };
+
+  it('gives both players "no winner" within seconds, not a wrong one', () => {
+    const { a, b } = racing();
+    nearStart(b, 27_000);
+    refused(b, 27_100, 4);
+    expect(a.state.result).toBeNull(); // still climbing, so there's no hurry
+    climb(a, 34_890);
+    expect(a.state).toMatchObject({ times: [34_890, null], result: { winner: null } });
+    expect(b.state.result).toEqual({ winner: null });
+  });
+  it('is given a few seconds to come right when the other player finished first', () => {
+    const { a, b } = racing();
+    climb(a, 27_000);
+    nearStart(b, 34_000);
+    refused(b, 34_100);
+    expect(b.state.result).toBeNull();
+    now += 5000;
+    rooms.tick();
+    expect(a.state.result).toEqual({ winner: null });
+    expect(b.state.result).toEqual({ winner: null });
+  });
+  it('is forgotten if a later one is accepted', () => {
+    const { a, b } = racing();
+    now += 30_000;
+    b.says({ type: 'finish', s: [31_000, 1072, 204, 1] }); // their clock runs a second fast
+    now += 2000;
+    b.says({ type: 'finish', s: [31_000, 1072, 204, 1] });
+    climb(a, 35_000);
+    expect(a.state).toMatchObject({ times: [35_000, 31_000], result: { winner: 1 } });
+  });
+  it('is forgotten if they are still climbing after all', () => {
+    const { a, b } = racing();
+    nearStart(b, 1000);
+    refused(b, 1100);
+    nearStart(b, 5000);
+    climb(a, 34_000);
+    now += 10_000;
+    rooms.tick();
+    expect(a.state.result).toBeNull();
+  });
+  it('still leaves no winner if that player then leaves', () => {
+    const { a, b } = racing();
+    nearStart(b, 27_000);
+    refused(b, 27_100);
+    b.says({ type: 'leave' });
+    climb(a, 34_890);
+    expect(a.state.result).toEqual({ winner: null });
+  });
+  it('allows a rematch with a clean slate', () => {
+    const { a, b } = racing();
+    nearStart(b, 27_000);
+    refused(b, 27_100, 4);
+    climb(a, 34_890);
+    a.says({ type: 'ready' });
+    b.says({ type: 'ready' });
+    now += LIMITS.countdownMs;
+    climb(a, 30_000);
+    climb(b, 31_000);
+    expect(b.state.result).toEqual({ winner: 0 });
   });
 });
 

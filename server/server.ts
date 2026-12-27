@@ -31,7 +31,7 @@ const serverNow = () => performance.timeOrigin + performance.now();
 export async function startServer({ port, allowedOrigins }: ServerOptions) {
   const isAllowed = (origin = '') =>
     allowedOrigins === 'localhost' ? /^http:\/\/localhost:\d+$/.test(origin) : allowedOrigins.includes(origin);
-  const rooms = new Rooms(serverNow);
+  const rooms = new Rooms(serverNow, console.log);
   const http = createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' }).end('Ronin Climb race server is running.\n');
   });

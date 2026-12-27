@@ -54,7 +54,10 @@ export interface RoomState {
   startAt: number | null;
   /** Finish times in ms by seat; null = not finished. */
   times: [number | null, number | null];
-  /** Set once the race is over. 'draw' is only for exactly equal times; null = nobody finished. */
+  /**
+   * Set once the race is over. 'draw' is only for exactly equal times. null = no winner: nobody
+   * finished, or someone's finish couldn't be checked.
+   */
   result: { winner: Seat | 'draw' | null } | null;
 }
 

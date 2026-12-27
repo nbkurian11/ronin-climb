@@ -35,5 +35,21 @@ export function isPossible(before: Snapshot | null, next: Snapshot, raceTime: nu
   return Math.hypot(next.x - before.x, next.y - before.y) <= (next.t - before.t) * TOP_SPEED + SLACK;
 }
 
+/** You finish by touching the gate's opening at any height. This is how far above the ground that can be. */
+const OPENING = 80;
+
 /** Close enough to the gate to have walked, jumped or fallen into it. */
-export const isAtGate = (s: Snapshot): boolean => Math.abs(s.x - GATE.x) <= 60 && s.y >= GATE.y - 110 && s.y <= GATE.y + 30;
+const isAtGate = (s: Snapshot): boolean => Math.abs(s.x - GATE.x) <= 60 && s.y >= GATE.y - 110 && s.y <= GATE.y + 30;
+
+/**
+ * Is this finish possible? The game sends it as standing on the ground, even if you touched the
+ * gate in mid-air. Judging that drop as movement would look like a teleport, so what counts is
+ * whether you could have reached the opening. This is no help to a cheat: they could always
+ * send that spot in the opening themselves, and it would pass the same check.
+ */
+export function isPossibleFinish(before: Snapshot | null, next: Snapshot, raceTime: number): boolean {
+  if (!isAtGate(next)) return false;
+  if (before?.t === next.t) return isAtGate(before); // the same moment, sent twice
+  const touched = before ? Math.min(Math.max(before.y, GATE.y - OPENING), GATE.y) : next.y;
+  return isPossible(before, { ...next, y: touched }, raceTime);
+}
