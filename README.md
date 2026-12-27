@@ -25,12 +25,6 @@ Choose **Race a friend**, press C to copy the link, and send it to someone. When
 
 The race server is on a free plan and sleeps when nobody is racing, so the first connection can take about a minute. Single player never needs it.
 
-## How it's built
-
-I built this game with [Claude Code](https://claude.com/claude-code).
-
-[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the main decisions and the reasons for them.
-
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org/) (the LTS version).
