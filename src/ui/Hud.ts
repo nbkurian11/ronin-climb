@@ -4,6 +4,7 @@ import { VIEW } from '../config/view';
 import { TILE } from '../levels/level1';
 import type { OtherRonin } from '../objects/OtherRonin';
 import { formatTime } from '../util/time';
+import { Digits } from './Digits';
 import { panel } from './panel';
 import { text } from './text';
 
@@ -21,7 +22,7 @@ export const RACE_PANEL = { x: 162, w: 500 };
 
 /** Everything drawn on top of the game: timer, deaths, height marker, messages, win screen. */
 export class Hud {
-  private timer: Phaser.GameObjects.Text;
+  private timer: Digits;
   private deaths: Phaser.GameObjects.Text;
   private otherDot: Phaser.GameObjects.Arc;
   private height: Phaser.GameObjects.Text;
@@ -39,7 +40,8 @@ export class Hud {
 
     // --- Left panel: timer, deaths, pause hint ---
     pin(panel(scene, MARGIN, top, 152, 80));
-    this.timer = pin(text(scene, MARGIN + 10, top + 4, '0:00.00', 'gold'));
+    this.timer = new Digits(scene, MARGIN + 10, top + 4, 'gold', pin);
+    this.timer.show(formatTime(0));
     this.deaths = pin(text(scene, MARGIN + 10, top + 27, 'Deaths 0'));
     pin(text(scene, MARGIN + 10, top + 50, 'Esc to pause', 'stoneLight').setScale(0.85));
 
@@ -60,7 +62,7 @@ export class Hud {
 
   /** `other` is the ghost or the friend: a second, smaller dot on the height marker. */
   update(elapsedMs: number, playerY: number, other?: OtherRonin): void {
-    this.timer.setText(formatTime(elapsedMs));
+    this.timer.show(formatTime(elapsedMs));
     this.dot.y = this.barY(playerY);
     if (other) this.otherDot.setVisible(true).setFillStyle(other.dot.color, other.dot.alpha).setY(this.barY(other.y));
     const metersLeft = Math.max(0, Math.round((playerY - this.goalY) / TILE));

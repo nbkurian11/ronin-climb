@@ -27,7 +27,7 @@ vi.mock('phaser', () => {
     Object.assign(Sprite.prototype, { [name](this: unknown) { return this; } });
   class Scene {}
   const Input = { Keyboard: { KeyCodes: {} } };
-  return { default: { Scene, Input, GameObjects: { Sprite }, Physics: { Arcade: { Sprite } } } };
+  return { default: { Scene, Input, GameObjects: { Sprite, Text: Sprite }, Physics: { Arcade: { Sprite } } } };
 });
 
 const { default: Phaser } = await import('phaser');

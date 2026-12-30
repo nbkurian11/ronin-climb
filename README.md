@@ -16,6 +16,7 @@ A small platformer. Cut through the oni, dodge the spikes, and climb to the shri
 | Pause | Esc |
 | Restart | R |
 | Menus | Up / Down (or W / S) to choose, Enter to select |
+| Show the frame rate | F3 |
 
 Lanterns are checkpoints. The timer keeps running when you die, some routes are faster but riskier, and your best time is saved in your browser. Your best run is saved too, and comes back as a ghost to race against.
 
@@ -50,6 +51,13 @@ This needs Node.js 22.18 or newer.
 4. Press Enter in both windows. Click a window to control its ronin.
 
 To try a slow connection, also run `npm run lag -- 100`, and open the game with `?serverPort=8788` at the end of its address. For the second window, add `&serverPort=8788` to the race link.
+
+## Measure how smooth it is
+
+These open a separate test browser, which you install once with `npx playwright install chromium`.
+
+- `npm run measure` plays for about a minute and shows frame rates and key delay. Add `-- --hz 144` for a faster screen, or `-- --slow 4` for a slower processor.
+- `npm run play` has a robot climb the whole level on both routes, to check that every jump still works.
 
 ## Deployment
 

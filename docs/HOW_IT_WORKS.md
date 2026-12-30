@@ -17,7 +17,7 @@ Each stage of the project adds a section.
 | `src/net` | The game's side of online racing |
 | `shared` | Used by both the game and the server: the messages and the snapshots |
 | `server` | The race server: `rooms.ts` has the rules, `server.ts` the networking |
-| `scripts` | A simulator for slow connections |
+| `scripts` | A simulator for slow connections, a robot player, and the measuring tools |
 | `tests` | Automatic tests, run with `npm test` |
 | `src/audio` | Sound effects, made in code |
 | `src/config` | Every colour, and every number that controls how the game feels |
@@ -32,7 +32,7 @@ Each stage of the project adds a section.
 
 ### Smooth art, painted in code
 
-- **Chose:** all art is painted at startup with the browser's canvas API: gradients, curves and soft light. The game is drawn at 1920 x 1080 but laid out in 960 x 540 units, so positions and speeds stay simple.
+- **Chose:** all art is painted at startup with the browser's canvas API: gradients, curves and soft light. It's painted for 1920 x 1080 but laid out in 960 x 540 units, so positions and speeds stay simple.
 - **Considered:** pixel art, which the game used first, and downloaded sprite packs.
 - **Why:** it looks richer than pixels, and painting in code means no licenses and tiny downloads. The cost is about four times as many pixels to draw as before.
 
@@ -85,6 +85,15 @@ Each stage of the project adds a section.
 - **Why:** in a race, two players on the same path only differ in speed. Shortcuts give them a choice to make.
 - **Checked:** a test bot played the whole level with key presses. It took about 40 seconds on the safe route and 35 with the shortcuts.
 
+### Harder by leaving less room, not by worse controls
+
+- **Chose:** 22 ledges are one or two tiles narrower, two spike beds in the hall and the one at the shrine are a tile longer, and there are four lanterns instead of five. The controls didn't change.
+- **Considered:** oni that charge at you, ledges that crumble, or simply weaker jumps and faster enemies.
+- **Why:** it asks for more precision with rules the player already knows. The lantern that went was the one closest to its neighbour, so the other four are evenly spaced. The cost is that a fall in the Oni Hall sends you back further.
+- **Kept fair:** ledges only got shorter where the gap stays within what the level already asked for.
+- **Checked:** a robot finishes both routes at 30, 60 and 144 fps. It can jump 32 pixels too early on the safe route, or 24 on the shortcuts, and still land everything. The tightest jumps are ones that didn't change.
+- **Old times:** `LEVEL_VERSION` went from 2 to 3, so best times and ghosts start fresh.
+
 ### Each area has its own colours
 
 - **Chose:** a golden afternoon in the field, late sunset over the rooftops, and a pale gold morning above the clouds. Each area has its own group of colours in `palette.ts`.
@@ -116,6 +125,52 @@ Each stage of the project adds a section.
 - **Chose:** a "best on a computer with a keyboard" screen, shown before the game loads.
 - **Considered:** on-screen buttons.
 - **Why:** the jumps need precise timing, which is poor on glass. The check looks at the device's main pointer, so touchscreen laptops aren't blocked, and a button lets tablets with keyboards continue.
+
+### Keys first, then movement, in steps of the same size
+
+- **Chose:** the game reads the keys and then moves, in fixed steps of 1/120 of a second. What you see is drawn between the last two steps.
+- **Considered:** Phaser's normal order, which was the first version, and one step per frame of whatever length the frame was.
+- **Why:** Phaser moves everything first and calls `update()` second, so each key press waited an extra frame. It also takes 60 steps a second whatever the screen does, so at 144 Hz most frames showed no movement and some showed double. One step per frame would fix that, but then jumps get lower on slow computers, and a very long step can fall through a ledge.
+- **Same jump as before:** smaller steps make a jump slightly higher, so `jumpVelocity` went from 650 to 642.5. A test checks that the curve is identical, so old best times are still fair.
+- **The cost:** he's drawn up to one step (8 ms) behind where he really is.
+
+### Text matches the screen's real pixels
+
+- **Chose:** the canvas has exactly one pixel for each real screen pixel, and text is painted again when the window changes size. The art is still painted once, at a fixed size.
+- **Considered:** always drawing at 1920 x 1080 and letting the browser stretch it, which was the first version, or always drawing at 4K.
+- **Why:** stretching a finished picture blurs its letters, on every screen that isn't exactly that size. Always drawing at 4K costs four times the pixels, even where nobody can see them.
+- **If the graphics chip can't keep up:** a guard counts late frames, and lowers the canvas to 2560 or 1920 pixels wide. So a slow computer with a 4K screen gets smooth and slightly soft, as before, instead of sharp and jerky.
+
+![Before and after, zoomed in](sharp-text.png)
+
+### The timer reads a real clock
+
+- **Chose:** the timer remembers when the run started and subtracts. Pausing or hiding the tab stops it. The ronin and the ghost move by the same clock.
+- **Considered:** adding up the length of each frame, which was the first version.
+- **Why:** Phaser's frame lengths are averaged, and it ignores any over 200 ms. With one freeze a second, 40 real seconds showed as 31 on the timer, so a slower computer got better times.
+- **Still true:** after a freeze he only catches up by 100 ms, but the timer counts all of it. A freeze costs you time, as it does in a race.
+
+### No freezes the first time something happens
+
+- **Chose:** the loading screen draws every kind of picture group once.
+- **Considered:** leaving it to Phaser, which prepares each shader when it's first needed.
+- **Why:** that took about 30 ms each time, so the first jump, kill and rooftop stuttered. The cost is a slightly longer loading screen.
+
+### The timer picks pictures instead of writing text
+
+- **Chose:** each digit is painted once, and the timer shows the right ones.
+- **Considered:** normal text, which was the first version.
+- **Why:** changing text means painting it again and sending it to the graphics chip. That was about a quarter of all the game's work in each frame.
+
+Measured before and after, on a laptop with a 60 Hz screen:
+
+| | Average fps | Slowest 1% of frames | Key press to movement | Frames that moved him the wrong distance |
+| --- | --- | --- | --- | --- |
+| Garden | 59.5 → 60.0 | 33 → 58 fps | 2 → 1 frames | 2.1% → 0% |
+| Spike pit | 59.9 → 60.0 | 50 → 59 fps | 2 → 1 frames | 0% → 0% |
+| Race | 59.9 → 60.0 | 50 → 59 fps | 2 → 1 frames | 0.8% → 0% |
+
+At 144 fps, which was simulated, the wrong distances went from about 78% to 0%.
 
 ## Stage 2: the ghost
 
@@ -260,10 +315,20 @@ At 250 ms the friend is more than half a second behind, so someone who looks lev
 
 ### Don't trust messages
 
-- **Chose:** the server checks the type and range of every field and builds a clean copy. Messages are limited to 1 KB and about 40 a second. Only the game's own website may connect. Movements that are faster than possible, from the future, or that finish away from the gate are dropped.
+- **Chose:** the server checks the type and range of every field and builds a clean copy. Messages are limited to 1 KB and about 40 a second. Only the game's own website may connect. Movements that are faster than possible (see below), from the future, or that finish away from the gate are dropped.
 - **Considered:** trusting the game, since it's our own code.
 - **Why:** anyone can connect with their own program and send anything.
 - **Still possible:** a program that moves at a believable speed, but through walls or oni, would be accepted.
+
+### The speed check has a budget, not just a limit
+
+- **Chose:** running, rising and falling each have their own top speed, taken from the game's own numbers. A player may go 10 pixels over, once per second and not once per message. After 20 impossible moves, their finish doesn't count.
+- **Considered:** one top speed for every direction plus 40 spare pixels per message, which was the first version.
+- **Why:** the spare pixels came with all 20 messages a second, so they added up to almost another top speed. And the one limit was his falling speed, so someone running could go three times too fast without using any of them.
+- **Where 10 comes from:** robots raced in real browsers with freezes, deaths and a dropped, laggy connection. The most any run needed was 1 pixel. The worst possible case, from rounding and from touching the gate just before it's drawn, is about 9.
+- **Measured:** those races pass with nothing refused. The same races sped up to 1.05x or more never get a finish time.
+- **Lanterns:** saying "I died" used to let you appear at any lantern. Now it has to be one you could have reached.
+- **Still possible:** cheating by less than about 3%, or walking through walls and oni at a normal speed.
 
 ### Single player never needs the server
 

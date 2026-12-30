@@ -23,6 +23,8 @@ const UNCONFIRMED_MS = 10_000;
  * per race and calls it; in single player it doesn't exist, so nothing here can break that.
  */
 export class RaceMode {
+  /** The real clock when this frame started. Movement goes by it too, so a position always matches its time. */
+  frameAt: number | undefined;
   private startAt: number | null;
   private shown = '';
   private pacer = new Pacer();
@@ -46,7 +48,7 @@ export class RaceMode {
 
   /** Milliseconds since "go". It follows the real clock, so it runs even if the game stutters. */
   get time(): number {
-    return this.startAt === null ? 0 : this.client.clock.since(this.startAt);
+    return this.startAt === null ? 0 : this.client.clock.since(this.startAt, this.frameAt);
   }
 
   /** Call every frame until the race starts. */
