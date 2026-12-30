@@ -32,7 +32,7 @@ Each stage of the project adds a section.
 
 ### Smooth art, painted in code
 
-- **Chose:** all art is painted at startup with the browser's canvas API: gradients, curves and soft light. The game is drawn at 1920 x 1080 but laid out in 960 x 540 units, so positions and speeds stay simple.
+- **Chose:** all art is painted at startup with the browser's canvas API: gradients, curves and soft light. It's painted for 1920 x 1080 but laid out in 960 x 540 units, so positions and speeds stay simple.
 - **Considered:** pixel art, which the game used first, and downloaded sprite packs.
 - **Why:** it looks richer than pixels, and painting in code means no licenses and tiny downloads. The cost is about four times as many pixels to draw as before.
 
@@ -124,6 +124,15 @@ Each stage of the project adds a section.
 - **Why:** Phaser moves everything first and calls `update()` second, so each key press waited an extra frame. It also takes 60 steps a second whatever the screen does, so at 144 Hz most frames showed no movement and some showed double. One step per frame would fix that, but then jumps get lower on slow computers, and a very long step can fall through a ledge.
 - **Same jump as before:** smaller steps make a jump slightly higher, so `jumpVelocity` went from 650 to 642.5. A test checks that the curve is identical, so old best times are still fair.
 - **The cost:** he's drawn up to one step (8 ms) behind where he really is.
+
+### Text matches the screen's real pixels
+
+- **Chose:** the canvas has exactly one pixel for each real screen pixel, and text is painted again when the window changes size. The art is still painted once, at a fixed size.
+- **Considered:** always drawing at 1920 x 1080 and letting the browser stretch it, which was the first version, or always drawing at 4K.
+- **Why:** stretching a finished picture blurs its letters, on every screen that isn't exactly that size. Always drawing at 4K costs four times the pixels, even where nobody can see them.
+- **If the graphics chip can't keep up:** a guard counts late frames, and lowers the canvas to 2560 or 1920 pixels wide. So a slow computer with a 4K screen gets smooth and slightly soft, as before, instead of sharp and jerky.
+
+![Before and after, zoomed in](sharp-text.png)
 
 ### No freezes the first time something happens
 

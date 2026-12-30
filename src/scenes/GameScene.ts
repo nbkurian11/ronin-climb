@@ -4,7 +4,7 @@ import { TUNING } from '../config/tuning';
 import { Controls } from '../input/controls';
 import { fit } from '../art/paint';
 import { addTerrain } from '../art/terrain';
-import { useView, VIEW } from '../config/view';
+import { pixels, RES, useView, VIEW } from '../config/view';
 import { PALETTE } from '../config/palette';
 import { LEVEL_1, TILE } from '../levels/level1';
 import { Oni } from '../objects/Oni';
@@ -336,7 +336,8 @@ export class GameScene extends Phaser.Scene {
 
   /** Camera shake that respects the player's Shake setting. */
   private shake(durationMs: number, intensity: number): void {
-    if (settings.shake) this.cameras.main.shake(durationMs, intensity);
+    // Phaser shakes further on a bigger canvas. Undo that, so it looks the same on every screen.
+    if (settings.shake) this.cameras.main.shake(durationMs, (intensity * RES) / pixels.scale);
   }
 
   private snapshot(): Snapshot {

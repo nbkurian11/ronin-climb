@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { RES, VIEW } from './config/view';
+import { firstCanvasSize, followWindow } from './config/view';
 import { PALETTE } from './config/palette';
 import { TUNING } from './config/tuning';
 import { BootScene, MAX_TEXTURES } from './scenes/BootScene';
@@ -18,8 +18,7 @@ await loadFonts();
 const game = new Phaser.Game({
   type: Phaser.AUTO, // WebGL if available, otherwise Canvas
   parent: 'game', // the <div id="game"> in index.html
-  width: VIEW.w * RES,
-  height: VIEW.h * RES,
+  ...firstCanvasSize(),
   backgroundColor: PALETTE.ink,
   // The browser's own edge smoothing took a third of the drawing time. The art doesn't need it:
   // its soft edges are painted in.
@@ -29,8 +28,7 @@ const game = new Phaser.Game({
   // which makes the game run at the wrong speed after a slow one.
   fps: { smoothStep: false },
   scale: {
-    mode: Phaser.Scale.FIT, // scale to fit the window, keep aspect ratio
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    mode: Phaser.Scale.NONE, // followWindow() does it, in real screen pixels
   },
   physics: {
     default: 'arcade', // simple, fast box physics: perfect for platformers
@@ -44,6 +42,7 @@ const game = new Phaser.Game({
   scene: [BootScene, MenuScene, LobbyScene, GameScene, PauseScene], // the first one listed starts automatically
 });
 
+followWindow(game);
 addDebugOverlay(game); // F3
 
 // Dev only: lets you poke the game from the browser console, e.g.

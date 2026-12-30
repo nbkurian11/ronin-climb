@@ -8,6 +8,8 @@ import { openPage, sleep, type Page } from './browser.ts';
 //   npm run measure                 at the screen's own refresh rate
 //   npm run measure -- --hz 144     run the game at 144 fps, whatever the screen can show
 //   npm run measure -- --unlimited  no limit: how much speed is there to spare?
+//   npm run measure -- --4k         pretend to have a 4K screen
+//   npm run measure -- --only race  just one of: garden, pit, race
 //   npm run measure -- --slow 4     pretend the processor is 4 times slower
 // It opens Playwright's own test browser: npx playwright install chromium
 // Don't touch the computer while it runs, and plug a laptop in.
@@ -17,6 +19,7 @@ const option = (name: string) => (args.includes(name) ? Number(args[args.indexOf
 const hz = option('--hz');
 const slow = option('--slow');
 const unlimited = args.includes('--unlimited');
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
 const SECONDS = option('--seconds') ?? 8;
 
 /** Lets frames through at a steady rate. Needs vsync off, or the screen's own rate would win. */
@@ -147,7 +150,7 @@ const server = await startServer({ port: 8797, allowedOrigins: 'localhost' });
 const origin = 'http://localhost:5199';
 const url = `${origin}/ronin-climb/?serverPort=${server.port}`;
 const open = async () => {
-  const page = await openPage(url, { unlimited: unlimited || hz !== undefined, before: hz ? limitTo(hz) : undefined });
+  const page = await openPage(url, { unlimited: unlimited || hz !== undefined, before: hz ? limitTo(hz) : undefined, ...(args.includes('--4k') ? { size: [1920, 1080] as [number, number], pixelRatio: 2 } : {}) });
   if (slow) await page.send('Emulation.setCPUThrottlingRate', { rate: slow });
   await page.until(`window.game?.scene.isActive('Menu')`, 60_000);
   return page;
@@ -164,6 +167,7 @@ const start = async (page: Page, column: number, row: number) => {
 const rows: Awaited<ReturnType<typeof report>>[] = [];
 try {
   for (const [name, column, row] of [['garden', 5, 86], ['spike pit', 17, 32]] as const) {
+    if (only && !name.includes(only)) continue;
     const page = await open();
     if (!rows.length) console.log(await page.run<string>(`innerWidth + 'x' + innerHeight + ' window, ' + devicePixelRatio + ' pixel ratio, canvas ' + game.canvas.width + 'x' + game.canvas.height`), `| hz: ${hz ?? (unlimited ? 'unlimited' : "screen's own")} | processor ${slow ?? 1}x slower`);
     await start(page, column, row);
@@ -172,20 +176,22 @@ try {
     rows.push(await report(page, name));
     await page.close();
   }
-  const page = await open();
-  await page.run(`game.scene.getScene('Menu').scene.start('Lobby', {}); 0`);
-  await page.until(`game.scene.getScene('Lobby').client?.room`);
-  const leave = friend(`ws://localhost:${server.port}`, origin, await page.run(`game.scene.getScene('Lobby').client.room.room`));
-  await page.until(`game.scene.getScene('Lobby').client.room.rival === 'here'`);
-  await sleep(1000);
-  await page.tap('Enter');
-  await page.until(`game.scene.isActive('Game') && !game.scene.getScene('Game').waiting`);
-  await sleep(1000);
-  await page.run(`(${probe})()`);
-  await play(page, SECONDS);
-  rows.push(await report(page, 'race'));
-  leave();
-  await page.close();
+  if (!only || only === 'race') {
+    const page = await open();
+    await page.run(`game.scene.getScene('Menu').scene.start('Lobby', {}); 0`);
+    await page.until(`game.scene.getScene('Lobby').client?.room`);
+    const leave = friend(`ws://localhost:${server.port}`, origin, await page.run(`game.scene.getScene('Lobby').client.room.room`));
+    await page.until(`game.scene.getScene('Lobby').client.room.rival === 'here'`);
+    await sleep(1000);
+    await page.tap('Enter');
+    await page.until(`game.scene.isActive('Game') && !game.scene.getScene('Game').waiting`);
+    await sleep(1000);
+    await page.run(`(${probe})()`);
+    await play(page, SECONDS);
+    rows.push(await report(page, 'race'));
+    leave();
+    await page.close();
+  }
 } finally {
   await server.stop();
   await vite.close();

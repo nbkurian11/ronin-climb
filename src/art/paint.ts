@@ -9,10 +9,10 @@ export type Ctx = CanvasRenderingContext2D;
 export type Pt = [x: number, y: number];
 
 /** Create a texture `key` of w x h view units and paint into it. */
-export function paint(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Ctx) => void): void {
-  const tex = scene.textures.createCanvas(key, Math.ceil(w * RES), Math.ceil(h * RES))!;
+export function paint(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Ctx) => void, scale = RES): void {
+  const tex = scene.textures.createCanvas(key, Math.ceil(w * scale - 0.001), Math.ceil(h * scale - 0.001))!;
   const c = tex.getContext();
-  c.scale(RES, RES);
+  c.scale(scale, scale);
   c.lineCap = c.lineJoin = 'round';
   draw(c);
   tex.refresh();
