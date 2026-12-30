@@ -11,7 +11,7 @@ export async function loadFonts(): Promise<void> {
 }
 
 /** Text sizes: body for almost everything, title for big headings. */
-const STYLES = {
+export const STYLES = {
   body: { fontFamily: '"Ronin Body", system-ui, sans-serif', fontSize: '17px' },
   title: { fontFamily: '"Ronin Title", Georgia, serif', fontSize: '50px' },
 } as const;

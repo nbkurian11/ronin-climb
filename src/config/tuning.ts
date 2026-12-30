@@ -13,9 +13,10 @@ export const TUNING = {
   airAccel: 2000, // steering strength while airborne
 
   // Jumping
-  // Max jump height ≈ jumpVelocity² / (2 * gravity) = 650² / 3600 ≈ 117px ≈ 3.6 tiles.
+  // Max jump height ≈ jumpVelocity² / (2 * gravity) = 642.5² / 3600 ≈ 115px ≈ 3.6 tiles.
   // The level assumes you can rise 3 tiles, so keep this above ~100px.
-  jumpVelocity: 650, // initial upward speed when you press jump
+  // It was 650 with 60 physics steps a second. With 120, this value traces exactly the same jump.
+  jumpVelocity: 642.5, // initial upward speed when you press jump
   jumpCutMultiplier: 0.45, // releasing jump early multiplies upward speed by this
   maxFallSpeed: 900, // terminal velocity
   coyoteTimeMs: 90, // grace period to jump after walking off a ledge

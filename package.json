@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "server": "node server/main.ts",
-    "lag": "node scripts/lagProxy.ts"
+    "lag": "node scripts/lagProxy.ts",
+    "measure": "node scripts/measure.ts",
+    "play": "node scripts/play.ts"
   },
   "dependencies": {
     "phaser": "^4.3.0",

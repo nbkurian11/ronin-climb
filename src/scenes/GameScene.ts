@@ -12,6 +12,7 @@ import { OtherRonin } from '../objects/OtherRonin';
 import { Player, PLAYER_EVENT } from '../objects/Player';
 import { Hud } from '../ui/Hud';
 import { Background } from '../world/Background';
+import { Glide, STEP_MS, Steps } from '../world/steps';
 import { loadBestRun, offerBestRun } from '../replay/bestRun';
 import { Recorder } from '../replay/recording';
 import type { Snapshot } from '../../shared/snapshot';
@@ -42,6 +43,8 @@ export class GameScene extends Phaser.Scene {
   private elapsedMs = 0;
   private deaths = 0;
   private hitStopMs = 0; // > 0 while the action is frozen after a kill
+  private steps = new Steps();
+  private glide = new Glide();
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private recorder!: Recorder;
   private other?: OtherRonin; // your ghost, or your friend in a race
@@ -66,6 +69,8 @@ export class GameScene extends Phaser.Scene {
     this.ghostMs = 0;
     this.deaths = 0;
     this.hitStopMs = 0;
+    this.steps = new Steps();
+    this.glide = new Glide();
 
     const rows = LEVEL_1;
     const worldW = rows[0].length * TILE;
@@ -191,7 +196,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.moveCamera(delta);
     };
-    this.events.on(Phaser.Scenes.Events.POST_UPDATE, follow); // after physics has moved the player
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, follow); // after update() has moved the player
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
 
     this.hud = new Hud(this, this.respawnPoint.y, goalY);
@@ -199,7 +204,6 @@ export class GameScene extends Phaser.Scene {
     this.race = race && new RaceMode(this, race, this.hud);
     this.waiting = this.race !== undefined;
     if (this.race) this.other = this.race.rival;
-    if (this.waiting) this.physics.pause(); // oni must not start walking early
 
     const kb = this.input.keyboard!;
     this.restartKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.R);
@@ -229,29 +233,52 @@ export class GameScene extends Phaser.Scene {
       this.race.countDown();
       if (this.race.time < 0) return;
       this.waiting = false;
-      this.physics.resume();
     }
     this.ghostMs += delta;
     this.other?.show(this.race ? this.race.time : this.ghostMs);
     if (this.won) {
       if (this.race && Phaser.Input.Keyboard.JustDown(this.enterKey)) this.race.rematch();
-      this.enemies.forEach((e) => e.update()); // keep patrolling, or they'd walk off their ledges
+      this.move(delta); // he may still be in the air, and the oni keep patrolling
       return;
     }
 
     // The timer keeps running while you're dead: deaths cost time.
     this.elapsedMs = this.race ? this.race.time : this.elapsedMs + delta;
-    this.hud.update(this.elapsedMs, this.player.y, this.other);
+    this.move(delta);
+    if (!this.won) this.hud.update(this.elapsedMs, this.player.y, this.other);
+  }
 
+  /**
+   * Move everything by one frame's worth of steps. Each step reads the keys and THEN moves, so
+   * a key press shows in the very next picture.
+   */
+  private move(deltaMs: number): void {
+    this.glide.restore();
+    const count = this.steps.advance(deltaMs);
+    for (let i = 0; i < count; i++) {
+      this.glide.mark([this.player, ...this.enemies]);
+      this.step();
+    }
+    this.glide.show(this.steps.part, count > 0);
+  }
+
+  private step(): void {
     // Hit stop: freeze the action for a moment after a kill, so the cut has weight.
     if (this.hitStopMs > 0) {
-      this.hitStopMs -= delta;
-      if (this.hitStopMs > 0) return;
-      this.physics.resume();
+      this.hitStopMs -= STEP_MS;
+      return;
     }
 
-    this.player.update(this.controls, delta);
     this.enemies.forEach((e) => e.update());
+    if (!this.won) this.act();
+    if (this.hitStopMs > 0) return;
+    this.physics.world.update(0, STEP_MS);
+    this.physics.world.postUpdate(); // moves the pictures to where physics put the bodies
+  }
+
+  /** The player's part of a step. */
+  private act(): void {
+    this.player.update(this.controls, STEP_MS);
 
     // Order matters: check the sword BEFORE body contact, so a slash that
     // lands on the same frame you touch an oni counts as a kill, not a death.
@@ -263,7 +290,6 @@ export class GameScene extends Phaser.Scene {
           sfx.kill();
           this.shake(70, 0.004);
           this.hitStopMs = TUNING.hitStopMs;
-          this.physics.pause();
         }
       }
       this.enemies = this.enemies.filter((e) => e.alive);
@@ -278,8 +304,7 @@ export class GameScene extends Phaser.Scene {
     this.deaths++;
     this.hud.setDeaths(this.deaths);
     this.shake(140, 0.008);
-    // Timed by a tween, not this.time: that clock averages frame times, so after a few slow
-    // frames it runs fast, and the respawn came before the death fade had finished.
+    // Timed by a tween, like the death fade, so the two can't drift apart and leave him invisible.
     this.tweens.addCounter({
       duration: TUNING.respawnDelayMs,
       onComplete: () => this.player.respawn(this.respawnPoint.x, this.respawnPoint.y),
@@ -292,8 +317,7 @@ export class GameScene extends Phaser.Scene {
     this.player.rest();
     sfx.win();
     if (this.race) {
-      // Physics runs before update(), so elapsedMs is still the last frame's time. Rounded as it's
-      // sent, so every place shows the same time.
+      // Rounded as it's sent, so every place shows the same time.
       this.elapsedMs = Math.round(this.race.time);
       this.hud.update(this.elapsedMs, this.player.y, this.other);
       return this.race.finished({ ...this.snapshot(), y: this.finishY }); // kept apart from your own best times

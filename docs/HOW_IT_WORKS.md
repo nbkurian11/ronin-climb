@@ -17,7 +17,7 @@ Each stage of the project adds a section.
 | `src/net` | The game's side of online racing |
 | `shared` | Used by both the game and the server: the messages and the snapshots |
 | `server` | The race server: `rooms.ts` has the rules, `server.ts` the networking |
-| `scripts` | A simulator for slow connections |
+| `scripts` | A simulator for slow connections, a robot player, and the measuring tools |
 | `tests` | Automatic tests, run with `npm test` |
 | `src/audio` | Sound effects, made in code |
 | `src/config` | Every colour, and every number that controls how the game feels |
@@ -116,6 +116,36 @@ Each stage of the project adds a section.
 - **Chose:** a "best on a computer with a keyboard" screen, shown before the game loads.
 - **Considered:** on-screen buttons.
 - **Why:** the jumps need precise timing, which is poor on glass. The check looks at the device's main pointer, so touchscreen laptops aren't blocked, and a button lets tablets with keyboards continue.
+
+### Keys first, then movement, in steps of the same size
+
+- **Chose:** the game reads the keys and then moves, in fixed steps of 1/120 of a second. What you see is drawn between the last two steps.
+- **Considered:** Phaser's normal order, which was the first version, and one step per frame of whatever length the frame was.
+- **Why:** Phaser moves everything first and calls `update()` second, so each key press waited an extra frame. It also takes 60 steps a second whatever the screen does, so at 144 Hz most frames showed no movement and some showed double. One step per frame would fix that, but then jumps get lower on slow computers, and a very long step can fall through a ledge.
+- **Same jump as before:** smaller steps make a jump slightly higher, so `jumpVelocity` went from 650 to 642.5. A test checks that the curve is identical, so old best times are still fair.
+- **The cost:** he's drawn up to one step (8 ms) behind where he really is.
+
+### No freezes the first time something happens
+
+- **Chose:** the loading screen draws every kind of picture group once.
+- **Considered:** leaving it to Phaser, which prepares each shader when it's first needed.
+- **Why:** that took about 30 ms each time, so the first jump, kill and rooftop stuttered. The cost is a slightly longer loading screen.
+
+### The timer picks pictures instead of writing text
+
+- **Chose:** each digit is painted once, and the timer shows the right ones.
+- **Considered:** normal text, which was the first version.
+- **Why:** changing text means painting it again and sending it to the graphics chip. That was about a quarter of all the game's work in each frame.
+
+Measured before and after, on a laptop with a 60 Hz screen:
+
+| | Average fps | Slowest 1% of frames | Key press to movement | Frames that moved him the wrong distance |
+| --- | --- | --- | --- | --- |
+| Garden | 59.5 → 60.0 | 33 → 58 fps | 2 → 1 frames | 2.1% → 0% |
+| Spike pit | 59.9 → 60.0 | 50 → 59 fps | 2 → 1 frames | 0% → 0% |
+| Race | 59.9 → 60.0 | 50 → 59 fps | 2 → 1 frames | 0.8% → 0% |
+
+At 144 fps, which was simulated, the wrong distances went from about 78% to 0%.
 
 ## Stage 2: the ghost
 
