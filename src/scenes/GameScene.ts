@@ -231,7 +231,10 @@ export class GameScene extends Phaser.Scene {
   /** @param time the real clock when this frame started */
   update(time: number, delta: number): void {
     this.background.update(delta);
-    if (this.race) this.controls.enabled = !this.scene.isActive('Pause');
+    if (this.race) {
+      this.race.frameAt = time;
+      this.controls.enabled = !this.scene.isActive('Pause');
+    }
     // These work at any time, including on the win screen.
     if (Phaser.Input.Keyboard.JustDown(this.restartKey) && !this.race) return void this.scene.restart();
     if (Phaser.Input.Keyboard.JustDown(this.pauseKey) && this.controls.enabled) {

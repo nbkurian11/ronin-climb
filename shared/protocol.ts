@@ -4,8 +4,11 @@ import { POSES, type Snapshot } from './snapshot.ts';
 // file, so they can't disagree. The server must never trust what arrives, so
 // readClientMessage() checks every field before anything else sees it.
 
-/** Raise this when messages change, so an old open tab gets "please refresh", not odd bugs. */
-export const PROTOCOL_VERSION = 1;
+/**
+ * Raise this when messages change, or when the server judges them differently, so an old open tab
+ * gets "please refresh", not odd bugs. 2: each position is sent with the time of its own frame.
+ */
+export const PROTOCOL_VERSION = 2;
 
 export const LIMITS = {
   /** Largest message the server accepts. Real ones are under 100 bytes. */

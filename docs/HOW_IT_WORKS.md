@@ -306,10 +306,20 @@ At 250 ms the friend is more than half a second behind, so someone who looks lev
 
 ### Don't trust messages
 
-- **Chose:** the server checks the type and range of every field and builds a clean copy. Messages are limited to 1 KB and about 40 a second. Only the game's own website may connect. Movements that are faster than possible, from the future, or that finish away from the gate are dropped.
+- **Chose:** the server checks the type and range of every field and builds a clean copy. Messages are limited to 1 KB and about 40 a second. Only the game's own website may connect. Movements that are faster than possible (see below), from the future, or that finish away from the gate are dropped.
 - **Considered:** trusting the game, since it's our own code.
 - **Why:** anyone can connect with their own program and send anything.
 - **Still possible:** a program that moves at a believable speed, but through walls or oni, would be accepted.
+
+### The speed check has a budget, not just a limit
+
+- **Chose:** running, rising and falling each have their own top speed, taken from the game's own numbers. A player may go 10 pixels over, once per second and not once per message. After 20 impossible moves, their finish doesn't count.
+- **Considered:** one top speed for every direction plus 40 spare pixels per message, which was the first version.
+- **Why:** the spare pixels came with all 20 messages a second, so they added up to almost another top speed. And the one limit was his falling speed, so someone running could go three times too fast without using any of them.
+- **Where 10 comes from:** robots raced in real browsers with freezes, deaths and a dropped, laggy connection. The most any run needed was 1 pixel. The worst possible case, from rounding and from touching the gate just before it's drawn, is about 9.
+- **Measured:** those races pass with nothing refused. The same races sped up to 1.05x or more never get a finish time.
+- **Lanterns:** saying "I died" used to let you appear at any lantern. Now it has to be one you could have reached.
+- **Still possible:** cheating by less than about 3%, or walking through walls and oni at a normal speed.
 
 ### Single player never needs the server
 

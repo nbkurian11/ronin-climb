@@ -3,8 +3,7 @@ import {
   LIMITS, PROTOCOL_VERSION, ROOM_LENGTH, ROOM_LETTERS, pack, unpack,
   type ClientMessage, type ErrorCode, type PackedSnapshot, type RivalState, type RoomState, type Seat, type ServerMessage,
 } from '../shared/protocol.ts';
-import type { Snapshot } from '../shared/snapshot.ts';
-import { isPossible, isPossibleFinish } from './moves.ts';
+import { Track } from './moves.ts';
 
 // The rules of a race room. There's no networking in here: a Connection is anything that can
 // be sent messages, and the clock is passed in, so tests can run a whole race in no time.
@@ -22,8 +21,8 @@ interface Player {
   /** Server time when it was lost. */
   awaySince: number;
   ready: boolean;
-  /** Where they were last, if they've moved in this race. */
-  last: Snapshot | null;
+  /** Where they've been in this race. */
+  track: Track;
 }
 
 interface Room {
@@ -156,12 +155,12 @@ export class Rooms {
     from.send({ type: 'welcome', room: room.code, token });
     this.announce(room);
     const rival = room.players[other(seat)];
-    if (isRacing(room) && rival?.last) from.send({ type: 'pos', s: pack(rival.last) });
+    if (isRacing(room) && rival?.track.last) from.send({ type: 'pos', s: pack(rival.track.last) });
   }
 
   private sit(from: Connection, room: Room, seat: Seat): void {
     const token = randomBytes(16).toString('base64url'); // 22 characters, impossible to guess
-    room.players[seat] = { token, connection: from, awaySince: 0, ready: false, last: null };
+    room.players[seat] = { token, connection: from, awaySince: 0, ready: false, track: new Track() };
     room.lastActive = this.now();
     this.where.set(from, { room, seat });
     from.send({ type: 'welcome', room: room.code, token });
@@ -181,7 +180,7 @@ export class Rooms {
       room.result = null;
       for (const p of [me, rival]) {
         p.ready = false;
-        p.last = null;
+        p.track = new Track();
       }
     }
     this.announce(room);
@@ -191,9 +190,7 @@ export class Rooms {
   private move(room: Room, seat: Seat, s: PackedSnapshot): void {
     if (!isRacing(room) || room.times[seat] !== null) return;
     const me = room.players[seat]!;
-    const next = unpack(s);
-    if (!isPossible(me.last, next, this.now() - room.startAt!)) return;
-    me.last = next;
+    if (!me.track.move(unpack(s), this.now() - room.startAt!)) return;
     room.refused[seat] = null; // still climbing after all
     room.players[other(seat)]?.connection?.send({ type: 'pos', s });
   }
@@ -204,8 +201,7 @@ export class Rooms {
     const me = room.players[seat]!;
     const next = unpack(s);
     const raceTime = this.now() - room.startAt!;
-    if (isPossibleFinish(me.last, next, raceTime)) {
-      me.last = next;
+    if (me.track.finish(next, raceTime)) {
       room.times[seat] = next.t;
       room.refused[seat] = null;
       room.players[other(seat)]?.connection?.send({ type: 'pos', s });
@@ -213,7 +209,7 @@ export class Rooms {
     } else if (room.refused[seat] === null) {
       // Never keep this quiet: both players would wait for a result that can't come.
       room.refused[seat] = this.now();
-      const last = me.last ? pack(me.last).join(' ') : 'none';
+      const last = me.track.last ? pack(me.track.last).join(' ') : 'none';
       this.log(`Finish refused: seat ${seat}, sent ${s.join(' ')}, last position ${last}, race time ${Math.round(raceTime)}`);
     }
     this.settle(room, false);

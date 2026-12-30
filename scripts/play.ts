@@ -1,5 +1,5 @@
 import { createServer as createVite } from 'vite';
-import { playRun, ROUTES, type BotResult } from './bot.ts';
+import { playRun, ROUTES, steer, type BotResult } from './bot.ts';
 import { openPage } from './browser.ts';
 
 // Lets the robot player climb the whole level in the real game, on both routes and at several
@@ -14,7 +14,7 @@ try {
   await page.until(`window.game?.scene.isActive('Menu')`, 60_000);
   for (const [name, route] of Object.entries(ROUTES))
     for (const [rate, frames] of Object.entries({ '30 fps': [1000 / 30], '60 fps': [1000 / 60], '144 fps': [1000 / 144], 'stutters': [17, 16, 17, 50, 16, 90] })) {
-      const r = await page.run<BotResult>(`(${playRun})(${JSON.stringify(route)}, ${JSON.stringify(frames)})`);
+      const r = await page.run<BotResult>(`(${playRun})(${steer}, ${JSON.stringify(route)}, ${JSON.stringify(frames)})`);
       failed ||= !r.won;
       table[`${name}, ${rate}`] = { finished: r.won, seconds: (r.ms / 1000).toFixed(2), deaths: r.deaths, 'stuck at': r.stuckAt ?? '' };
     }

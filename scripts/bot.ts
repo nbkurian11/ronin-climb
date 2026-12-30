@@ -23,27 +23,12 @@ export interface BotResult {
   stuckAt?: string;
 }
 
-/**
- * Play one run as fast as the computer can, on a made-up clock.
- * @param frames how long each frame takes in ms; the list repeats
- * @param dieAt times to be killed at, to see what respawning does
- */
-export function playRun(route: Ledge[], frames: number[], dieAt: number[] = []): BotResult {
+/** Take over the controls of the running level. Returns a function that says where he's got to. */
+export function steer(route: Ledge[]): () => string {
   const TILE = 32;
-  const { game } = window as any;
-  const scene = game.scene.getScene('Game');
+  const scene = (window as any).game.scene.getScene('Game');
   const level: string[] = [];
-  const real = { step: scene.step, date: Date.now, render: game.scene.render, now: performance.now };
-  let clock = performance.now();
-  Date.now = () => clock;
-  performance.now = () => clock;
-  game.scene.render = () => {};
-  game.loop.stop();
-  const tick = (ms: number) => game.loop.step((clock += ms));
-  scene.scene.start('Game', {});
-  tick(1000 / 60);
-  tick(1000 / 60);
-
+  const { step } = scene;
   for (const t of scene.children.list) if (t.layer?.data) for (const row of t.layer.data) level.push(row.map((c: any) => (c.index === 0 ? '#' : c.index === 1 ? '=' : '.')).join(''));
   const spikes: { x: number; y: number }[] = scene.children.list.filter((o: any) => o.type === 'Zone' && o.width === 24).map((o: any) => ({ x: o.x, y: o.y }));
   const keys = { left: false, right: false, jumpHeld: false, jumpPressed: false, slashPressed: false, enabled: true };
@@ -87,8 +72,32 @@ export function playRun(route: Ledge[], frames: number[], dieAt: number[] = []):
     keys.right = dir > 0;
     if (calm > 0) calm--;
     else if (scene.enemies.some((e: any) => Math.abs(e.y - player.y) < 44 && Math.abs(e.x - player.x) < 74 && (e.x - player.x) * player.facing > -10)) (keys.slashPressed = true), (calm = 34);
-    real.step.call(scene);
+    step.call(scene);
   };
+
+  return () => `ledge ${goal} (${route[goal]}), x ${player.x.toFixed(0)}, row ${(player.body.bottom / TILE).toFixed(1)}`;
+}
+
+/**
+ * Play one run as fast as the computer can, on a made-up clock.
+ * @param frames how long each frame takes in ms; the list repeats
+ * @param dieAt times to be killed at, to see what respawning does
+ */
+export function playRun(takeOver: typeof steer, route: Ledge[], frames: number[], dieAt: number[] = []): BotResult {
+  const { game } = window as any;
+  const scene = game.scene.getScene('Game');
+  const real = { date: Date.now, render: game.scene.render };
+  let clock = performance.now();
+  Date.now = () => clock;
+  performance.now = () => clock;
+  game.scene.render = () => {};
+  game.loop.stop();
+  const tick = (ms: number) => game.loop.step((clock += ms));
+  scene.scene.start('Game', {});
+  tick(1000 / 60);
+  tick(1000 / 60);
+  const where = takeOver(route);
+  const { player } = scene;
 
   const path: BotResult['path'] = [];
   const deadlines = [...dieAt];
@@ -98,7 +107,7 @@ export function playRun(route: Ledge[], frames: number[], dieAt: number[] = []):
     if (deadlines.length && scene.elapsedMs > deadlines[0] && !player.dead) (deadlines.shift(), scene.killPlayer());
     path.push([scene.elapsedMs, player.x, player.y, player.pose]);
   }
-  const result: BotResult = { won: scene.won, ms: scene.elapsedMs, deaths: scene.deaths, path, stuckAt: scene.won ? undefined : `ledge ${goal} (${route[goal]}), x ${player.x.toFixed(0)}, row ${(player.body.bottom / TILE).toFixed(1)}` };
+  const result: BotResult = { won: scene.won, ms: scene.elapsedMs, deaths: scene.deaths, path, stuckAt: scene.won ? undefined : where() };
   delete scene.step;
   Date.now = real.date;
   delete (performance as any).now;

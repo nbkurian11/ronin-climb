@@ -44,7 +44,7 @@ export async function openPage(url: string, { size, pixelRatio, unlimited, befor
   const args = [
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-extensions',
-    '--disable-sync', '--allow-browser-signin=false', '--guest', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+    '--disable-sync', '--allow-browser-signin=false', '--guest', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', size ? `--window-size=${size.join(',')}` : '--start-maximized',
     ...(unlimited ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
     'about:blank',

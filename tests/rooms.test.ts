@@ -193,18 +193,18 @@ describe('movement', () => {
     const lantern = [5.5 * 32, 76 * 32 - 20] as const;
     const { a, b } = racing();
     now += 5000;
-    walk(a, 1000, 900, 2300);
-    walk(a, 1050, ...lantern);
+    walk(a, 3000, 900, 2300);
+    walk(a, 3050, ...lantern);
     expect(heard(b)).toBe(1);
-    walk(a, 1100, 900, 2300, 13); // dead
-    walk(a, 1550, ...lantern);
+    walk(a, 3100, 900, 2300, 13); // dead
+    walk(a, 3550, ...lantern);
     expect(heard(b)).toBe(3);
   });
   it('allows going back to the start, as after refreshing the page', () => {
     const { a, b } = racing();
     now += 5000;
-    walk(a, 1000, 900, 2300);
-    walk(a, 1050, START_X, START_Y);
+    walk(a, 3000, 900, 2300);
+    walk(a, 3050, START_X, START_Y);
     expect(heard(b)).toBe(2);
   });
 });
