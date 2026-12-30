@@ -19,6 +19,7 @@ import type { Snapshot } from '../../shared/snapshot';
 import type { RaceClient } from '../net/raceClient';
 import { RaceMode } from './raceMode';
 import { settings } from '../util/settings';
+import { RunClock } from '../util/runClock';
 import { loadBest, saveBest } from '../util/time';
 
 const ROCK = 0;
@@ -40,7 +41,8 @@ export class GameScene extends Phaser.Scene {
   private camLimit: Point = { x: 0, y: 0 };
   private respawnPoint: Point = { x: 0, y: 0 };
   private won = false;
-  private elapsedMs = 0;
+  private clock = new RunClock(); // keeps going on the win screen, for the ghost
+  private elapsedMs = 0; // your time: stops at the gate
   private deaths = 0;
   private hitStopMs = 0; // > 0 while the action is frozen after a kill
   private steps = new Steps();
@@ -48,7 +50,6 @@ export class GameScene extends Phaser.Scene {
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private recorder!: Recorder;
   private other?: OtherRonin; // your ghost, or your friend in a race
-  private ghostMs = 0; // like elapsedMs, but keeps going on the win screen
   private finishY = 0; // where you stand at the gate
   private hud!: Hud;
   private background!: Background;
@@ -65,8 +66,8 @@ export class GameScene extends Phaser.Scene {
   create({ race }: GameData): void {
     this.enemies = [];
     this.won = false;
+    this.clock = new RunClock();
     this.elapsedMs = 0;
-    this.ghostMs = 0;
     this.deaths = 0;
     this.hitStopMs = 0;
     this.steps = new Steps();
@@ -214,9 +215,21 @@ export class GameScene extends Phaser.Scene {
     const forgetKeys = () => kb.resetKeys();
     this.events.on('resume', forgetKeys);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('resume', forgetKeys));
+
+    // Nothing moves while the game is paused or its tab is hidden, so that time doesn't count.
+    const stopClock = () => this.clock.stop();
+    this.events.on(Phaser.Scenes.Events.PAUSE, stopClock);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, stopClock);
+    this.game.events.on(Phaser.Core.Events.VISIBLE, stopClock); // in case one more frame ran after hiding
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PAUSE, stopClock);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, stopClock);
+      this.game.events.off(Phaser.Core.Events.VISIBLE, stopClock);
+    });
   }
 
-  update(_time: number, delta: number): void {
+  /** @param time the real clock when this frame started */
+  update(time: number, delta: number): void {
     this.background.update(delta);
     if (this.race) this.controls.enabled = !this.scene.isActive('Pause');
     // These work at any time, including on the win screen.
@@ -234,17 +247,18 @@ export class GameScene extends Phaser.Scene {
       if (this.race.time < 0) return;
       this.waiting = false;
     }
-    this.ghostMs += delta;
-    this.other?.show(this.race ? this.race.time : this.ghostMs);
+    // One clock for the timer, the movement and the ghost, so they can't drift apart.
+    const passed = this.race ? delta : this.clock.tick(time);
+    this.other?.show(this.race ? this.race.time : this.clock.ms);
     if (this.won) {
       if (this.race && Phaser.Input.Keyboard.JustDown(this.enterKey)) this.race.rematch();
-      this.move(delta); // he may still be in the air, and the oni keep patrolling
+      this.move(passed); // he may still be in the air, and the oni keep patrolling
       return;
     }
 
     // The timer keeps running while you're dead: deaths cost time.
-    this.elapsedMs = this.race ? this.race.time : this.elapsedMs + delta;
-    this.move(delta);
+    this.elapsedMs = this.race ? this.race.time : this.clock.ms;
+    this.move(passed);
     if (!this.won) this.hud.update(this.elapsedMs, this.player.y, this.other);
   }
 

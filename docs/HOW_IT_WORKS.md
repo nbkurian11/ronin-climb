@@ -134,6 +134,13 @@ Each stage of the project adds a section.
 
 ![Before and after, zoomed in](sharp-text.png)
 
+### The timer reads a real clock
+
+- **Chose:** the timer remembers when the run started and subtracts. Pausing or hiding the tab stops it. The ronin and the ghost move by the same clock.
+- **Considered:** adding up the length of each frame, which was the first version.
+- **Why:** Phaser's frame lengths are averaged, and it ignores any over 200 ms. With one freeze a second, 40 real seconds showed as 31 on the timer, so a slower computer got better times.
+- **Still true:** after a freeze he only catches up by 100 ms, but the timer counts all of it. A freeze costs you time, as it does in a race.
+
 ### No freezes the first time something happens
 
 - **Chose:** the loading screen draws every kind of picture group once.
