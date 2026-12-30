@@ -85,6 +85,15 @@ Each stage of the project adds a section.
 - **Why:** in a race, two players on the same path only differ in speed. Shortcuts give them a choice to make.
 - **Checked:** a test bot played the whole level with key presses. It took about 40 seconds on the safe route and 35 with the shortcuts.
 
+### Harder by leaving less room, not by worse controls
+
+- **Chose:** 22 ledges are one or two tiles narrower, two spike beds in the hall and the one at the shrine are a tile longer, and there are four lanterns instead of five. The controls didn't change.
+- **Considered:** oni that charge at you, ledges that crumble, or simply weaker jumps and faster enemies.
+- **Why:** it asks for more precision with rules the player already knows. The lantern that went was the one closest to its neighbour, so the other four are evenly spaced. The cost is that a fall in the Oni Hall sends you back further.
+- **Kept fair:** ledges only got shorter where the gap stays within what the level already asked for.
+- **Checked:** a robot finishes both routes at 30, 60 and 144 fps. It can jump 32 pixels too early on the safe route, or 24 on the shortcuts, and still land everything. The tightest jumps are ones that didn't change.
+- **Old times:** `LEVEL_VERSION` went from 2 to 3, so best times and ghosts start fresh.
+
 ### Each area has its own colours
 
 - **Chose:** a golden afternoon in the field, late sunset over the rooftops, and a pale gold morning above the clouds. Each area has its own group of colours in `palette.ts`.
